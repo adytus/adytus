@@ -728,6 +728,7 @@
 	.chat {
 		position: relative;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 1fr) auto;
 		height: 100%;
 	}
@@ -881,6 +882,7 @@
 		max-width: 46rem;
 		margin: 0 auto;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1.25rem;
 	}
 	.blank {
@@ -986,6 +988,7 @@
 	}
 	textarea {
 		flex: 1;
+		min-width: 0;
 		resize: none;
 		border: 0;
 		background: transparent;
