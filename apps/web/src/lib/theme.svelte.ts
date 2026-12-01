@@ -2,6 +2,7 @@ export const themes = {
 	system: 'System',
 	light: 'Light',
 	dark: 'Dark',
+	oled: 'OLED',
 	sepia: 'Sepia',
 	midnight: 'Midnight'
 } as const;
@@ -25,6 +26,7 @@ function applyTheme() {
 	// Streamdown uses this class for syntax highlighting and diagrams.
 	const dark =
 		selected === 'dark' ||
+		selected === 'oled' ||
 		selected === 'midnight' ||
 		(selected === 'system' && darkPreference?.matches === true);
 	root.classList.toggle('dark', dark);
