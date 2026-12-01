@@ -4,7 +4,8 @@ export const themes = {
 	dark: 'Dark',
 	oled: 'OLED',
 	sepia: 'Sepia',
-	midnight: 'Midnight'
+	midnight: 'Midnight',
+	nearby: 'Nearby'
 } as const;
 
 export type Theme = keyof typeof themes;

@@ -98,6 +98,33 @@
 	--on-message: #f0f3ff;
 }
 
+[data-theme='nearby'] {
+	--black: #f3f5f7;
+	--surface: #fdfdfe;
+	--surface-2: #e5edf5;
+	--stock-dim: #9bafc1;
+	--paper: #151b22;
+	--muted: #4f5f6e;
+	--text-soft: #394a5a;
+	--rule: #ced9e4;
+	--teal: #1458ad;
+	--mist: #e0efff;
+	--action: #135dc5;
+	--action-hover: #104da5;
+	--message: #d7eaff;
+	--on-message: #163650;
+}
+
+:root[data-theme='nearby'] body,
+.theme-preview[data-theme='nearby'] {
+	background-image: radial-gradient(ellipse at top right, #cce8ff, transparent 58%);
+}
+
+:root[data-theme='nearby'] .micro,
+:root[data-theme='nearby'] .scroll .receipt {
+	font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
 /* Shared component styles. */
 :root .ticket {
 	background: var(--stock);

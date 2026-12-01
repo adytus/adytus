@@ -206,7 +206,7 @@
 	}
 	.themes {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(6.75rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(max(6.75rem, 22%), 1fr));
 		gap: 0.625rem;
 		min-width: 0;
 		margin: 0;
