@@ -5,7 +5,8 @@ export const themes = {
 	oled: 'OLED',
 	sepia: 'Sepia',
 	midnight: 'Midnight',
-	nearby: 'Nearby'
+	nearby: 'Nearby',
+	'nearby-oled': 'Nearby OLED'
 } as const;
 
 export type Theme = keyof typeof themes;
@@ -29,6 +30,7 @@ function applyTheme() {
 		selected === 'dark' ||
 		selected === 'oled' ||
 		selected === 'midnight' ||
+		selected === 'nearby-oled' ||
 		(selected === 'system' && darkPreference?.matches === true);
 	root.classList.toggle('dark', dark);
 }

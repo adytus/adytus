@@ -37,11 +37,13 @@
 
 [data-theme='dark'],
 [data-theme='oled'],
-[data-theme='midnight'] {
+[data-theme='midnight'],
+[data-theme='nearby-oled'] {
 	color-scheme: dark;
 }
 
-[data-theme='oled'] {
+[data-theme='oled'],
+[data-theme='nearby-oled'] {
 	--black: #000;
 	--surface: #0a0a0a;
 	--surface-2: #171717;
@@ -115,13 +117,28 @@
 	--on-message: #163650;
 }
 
+[data-theme='nearby-oled'] {
+	--surface: #080d14;
+	--surface-2: #111c2a;
+	--stock-dim: #516a81;
+	--muted: #9eb4c9;
+	--text-soft: #bdcfe0;
+	--rule: #283a4d;
+	--teal: #83ceff;
+	--mist: #112840;
+	--action: #6dbdff;
+	--action-hover: #a0d7ff;
+	--on-action: #071828;
+	--message: #142e49;
+	--on-message: #e6f3ff;
+}
+
 :root[data-theme='nearby'] body,
 .theme-preview[data-theme='nearby'] {
 	background-image: radial-gradient(ellipse at top right, #cce8ff, transparent 58%);
 }
 
-:root[data-theme='nearby'] .micro,
-:root[data-theme='nearby'] .scroll .receipt {
+:root:is([data-theme='nearby'], [data-theme='nearby-oled']) :is(.micro, .scroll .receipt) {
 	font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
@@ -185,29 +202,6 @@
 	color: var(--ink);
 }
 
-/* Sidebar selections. */
-:root .rail {
-	background: var(--black);
-}
-:root .chat,
-:root .sections a {
-	border-radius: 10px;
-}
-:root .chat:hover,
-:root .sections a:hover {
-	background: var(--surface-2);
-	color: var(--ink);
-}
-:root .chat.active {
-	background: var(--stock);
-	color: var(--ink);
-	box-shadow: 0 0 0 1px var(--rule);
-}
-:root .sections a[aria-current='page'] {
-	background: var(--stock);
-	color: var(--ink);
-	box-shadow: 0 0 0 1px var(--rule);
-}
 :root .stop {
 	border-width: 2px;
 	border-color: var(--teal);

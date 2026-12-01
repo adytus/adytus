@@ -193,6 +193,7 @@
 		gap: 0.875rem;
 		padding: 1.25rem 0.875rem 1rem;
 		border-right: 1px solid var(--rule);
+		background: var(--black);
 		min-height: 0;
 	}
 	.new {
@@ -225,18 +226,10 @@
 		align-items: center;
 		gap: 0.5rem;
 		padding: 0.4375rem 0.5rem;
-		border-radius: 4px;
+		border-radius: 10px;
 		text-decoration: none;
 		font-size: 0.9375rem;
 		color: var(--muted);
-	}
-	.chat:hover {
-		color: var(--paper);
-		background: var(--surface-2);
-	}
-	.chat.active {
-		color: var(--ink);
-		background: var(--stock);
 	}
 	.title {
 		flex: 1;
@@ -264,19 +257,22 @@
 		align-items: center;
 		gap: 0.625rem;
 		padding: 0.4375rem 0.5rem;
-		border-radius: 4px;
+		border-radius: 10px;
 		text-decoration: none;
 		font-weight: 600;
 		font-size: 0.9375rem;
 		color: var(--muted);
 	}
+	.chat:hover,
 	.sections a:hover {
-		color: var(--paper);
+		color: var(--ink);
 		background: var(--surface-2);
 	}
+	.chat.active,
 	.sections a[aria-current='page'] {
-		color: var(--paper);
-		background: var(--surface-2);
+		color: var(--ink);
+		background: var(--stock);
+		box-shadow: 0 0 0 1px var(--rule);
 	}
 	.stop {
 		width: 0.75rem;
@@ -336,7 +332,6 @@
 			position: fixed;
 			inset: 3.75rem 0 0;
 			z-index: 10;
-			background: var(--black);
 			border-right: 0;
 		}
 		.rail.open {
