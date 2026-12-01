@@ -147,6 +147,8 @@ type AdminUser struct {
 	ID               uuid.UUID
 	Email            string
 	IsAdmin          bool
+	AdminGrantedBy   uuid.NullUUID
+	AdminGrantedAt   *time.Time
 	CreatedAt        time.Time
 	CreditMicros     int64
 	HeldMicros       int64
@@ -162,7 +164,7 @@ type AdminUser struct {
 
 func Users(ctx context.Context, q DBTX) ([]AdminUser, error) {
 	rows, err := q.Query(ctx, `
-		SELECT u.id, u.email, u.is_admin, u.created_at, u.daily_cap_micros,
+		SELECT u.id, u.email, u.is_admin, u.admin_granted_by, u.admin_granted_at, u.created_at, u.daily_cap_micros,
 			COALESCE(l.credit_micros, 0), COALESCE(h.held_micros, 0),
 			COALESCE(l.purchased_micros, 0), COALESCE(l.used_micros, 0),
 			COALESCE(l.spent_today_micros, 0), COALESCE(l.prompt_tokens, 0),
@@ -192,7 +194,7 @@ func Users(ctx context.Context, q DBTX) ([]AdminUser, error) {
 	out := []AdminUser{}
 	for rows.Next() {
 		var u AdminUser
-		if err := rows.Scan(&u.ID, &u.Email, &u.IsAdmin, &u.CreatedAt, &u.DailyCapMicros,
+		if err := rows.Scan(&u.ID, &u.Email, &u.IsAdmin, &u.AdminGrantedBy, &u.AdminGrantedAt, &u.CreatedAt, &u.DailyCapMicros,
 			&u.CreditMicros, &u.HeldMicros, &u.PurchasedMicros, &u.UsedMicros,
 			&u.SpentTodayMicros, &u.PromptTokens, &u.CompletionTokens, &u.Requests); err != nil {
 			return nil, err
@@ -200,4 +202,149 @@ func Users(ctx context.Context, q DBTX) ([]AdminUser, error) {
 		out = append(out, u)
 	}
 	return out, rows.Err()
+}
+
+// adminChainLockKey serializes admin grants and revokes across transactions so
+// a concurrent revoke of a granter cannot leave an orphaned admin behind.
+const adminChainLockKey int64 = 0x6164797475736164
+
+// GrantAdmin gives targetID backoffice access under actorID's chain.
+// Existing admins are never overwritten, so nobody can hijack another admin
+// into their chain.
+func (s *Store) GrantAdmin(ctx context.Context, actorID, targetID uuid.UUID) error {
+	return s.Tx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, adminChainLockKey); err != nil {
+			return err
+		}
+		var actorAdmin bool
+		err := tx.QueryRow(ctx, `SELECT is_admin FROM users WHERE id = $1`, actorID).Scan(&actorAdmin)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !actorAdmin) {
+			return errs.NotFound.New("not found")
+		}
+		if err != nil {
+			return err
+		}
+
+		var targetAdmin bool
+		err = tx.QueryRow(ctx, `SELECT is_admin FROM users WHERE id = $1`, targetID).Scan(&targetAdmin)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errs.NotFound.New("no user with that id")
+		}
+		if err != nil {
+			return err
+		}
+		if targetAdmin {
+			return errs.Conflict.New("this account already has admin access")
+		}
+
+		_, err = tx.Exec(ctx, `
+			UPDATE users
+			SET is_admin = true, admin_granted_by = $2, admin_granted_at = now()
+			WHERE id = $1 AND NOT is_admin`, targetID, actorID)
+		return err
+	})
+}
+
+// RevokeAdmin removes backoffice access from targetID and cascades to every
+// admin granted downstream through targetID's chain. actorID must be an
+// ancestor of targetID in the active admin chain.
+func (s *Store) RevokeAdmin(ctx context.Context, actorID, targetID uuid.UUID) ([]uuid.UUID, error) {
+	var revoked []uuid.UUID
+	err := s.Tx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, adminChainLockKey); err != nil {
+			return err
+		}
+		var actorAdmin bool
+		err := tx.QueryRow(ctx, `SELECT is_admin FROM users WHERE id = $1`, actorID).Scan(&actorAdmin)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !actorAdmin) {
+			return errs.NotFound.New("not found")
+		}
+		if err != nil {
+			return err
+		}
+
+		var targetAdmin bool
+		var targetGrantedBy uuid.NullUUID
+		err = tx.QueryRow(ctx, `SELECT is_admin, admin_granted_by FROM users WHERE id = $1`, targetID).Scan(&targetAdmin, &targetGrantedBy)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errs.NotFound.New("no user with that id")
+		}
+		if err != nil {
+			return err
+		}
+		if actorID == targetID {
+			return errs.Forbidden.New("you cannot remove your own admin access")
+		}
+		if !targetAdmin {
+			return errs.Validation.New("this account does not have admin access")
+		}
+
+		// targetID must be strictly downstream of actorID in the active admin chain.
+		var inChain bool
+		err = tx.QueryRow(ctx, `
+			WITH RECURSIVE downstream AS (
+				SELECT id, ARRAY[id] AS path
+				FROM users
+				WHERE is_admin AND admin_granted_by = $1
+				UNION ALL
+				SELECT u.id, d.path || u.id
+				FROM users u
+				JOIN downstream d ON u.admin_granted_by = d.id
+				WHERE u.is_admin AND NOT (u.id = ANY(d.path))
+			)
+			SELECT EXISTS (SELECT 1 FROM downstream WHERE id = $2)`,
+			actorID, targetID).Scan(&inChain)
+		if err != nil {
+			return err
+		}
+		if !inChain {
+			var isAncestor bool
+			err = tx.QueryRow(ctx, `
+				WITH RECURSIVE upstream AS (
+					SELECT admin_granted_by AS id, ARRAY[id] AS path
+					FROM users
+					WHERE id = $1 AND is_admin AND admin_granted_by IS NOT NULL
+					UNION ALL
+					SELECT u.admin_granted_by, up.path || u.id
+					FROM users u
+					JOIN upstream up ON u.id = up.id
+					WHERE u.is_admin AND u.admin_granted_by IS NOT NULL AND NOT (u.id = ANY(up.path))
+				)
+				SELECT EXISTS (SELECT 1 FROM upstream WHERE id = $2)`,
+				actorID, targetID).Scan(&isAncestor)
+			if err != nil {
+				return err
+			}
+			if isAncestor {
+				return errs.Forbidden.New("you cannot demote someone above you in your admin chain")
+			}
+			if !targetGrantedBy.Valid {
+				return errs.Forbidden.New("root admin access can only be removed in the database")
+			}
+			return errs.Forbidden.New("you can only demote admins granted through your own chain")
+		}
+
+		// Cascade revoke targetID and everyone granted downstream through them.
+		rows, err := tx.Query(ctx, `
+			WITH RECURSIVE subtree AS (
+				SELECT id, ARRAY[id] AS path
+				FROM users
+				WHERE id = $1 AND is_admin
+				UNION ALL
+				SELECT u.id, s.path || u.id
+				FROM users u
+				JOIN subtree s ON u.admin_granted_by = s.id
+				WHERE u.is_admin AND NOT (u.id = ANY(s.path))
+			)
+			UPDATE users
+			SET is_admin = false, admin_granted_by = NULL, admin_granted_at = NULL
+			WHERE id IN (SELECT id FROM subtree)
+			RETURNING id`, targetID)
+		if err != nil {
+			return err
+		}
+		revoked, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		return err
+	})
+	return revoked, err
 }

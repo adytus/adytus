@@ -32,6 +32,8 @@ func (s *Server) backofficeRoutes(me fiber.Router) {
 	bo := me.Group("/backoffice", s.requireAdmin)
 	bo.Get("", s.backofficeState)
 	bo.Get("/users", s.backofficeUsers)
+	bo.Post("/users/:id/admin", s.grantAdmin)
+	bo.Delete("/users/:id/admin", s.revokeAdmin)
 	bo.Post("/users/:id/credit", s.adjustCredit)
 	bo.Put("/users/:id/cap", s.putDailyCap)
 	bo.Get("/crypto", s.backofficeCrypto)
@@ -249,10 +251,26 @@ type adminModelView struct {
 }
 
 type adminUserView struct {
-	ID        uuid.UUID `json:"id"`
-	Email     string    `json:"email"`
-	IsAdmin   bool      `json:"is_admin"`
-	CreatedAt time.Time `json:"created_at"`
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	IsAdmin             bool       `json:"is_admin"`
+	IsSelf              bool       `json:"is_self"`
+	AdminGrantedBy      *uuid.UUID `json:"admin_granted_by"`
+	AdminGrantedByEmail string     `json:"admin_granted_by_email,omitempty"`
+	AdminGrantedAt      *time.Time `json:"admin_granted_at,omitempty"`
+	// AdminChain lists the emails of granters from the root admin down to this
+	// admin's direct granter. Empty for root admins and non-admins.
+	AdminChain []string `json:"admin_chain"`
+	// CanRevokeAdmin reports whether the caller may remove this user's admin
+	// access (strictly downstream in the caller's grant chain).
+	CanRevokeAdmin bool `json:"can_revoke_admin"`
+	// IsChainAncestor reports whether this user is above the caller in the
+	// caller's own admin chain.
+	IsChainAncestor bool `json:"is_chain_ancestor"`
+	// DownstreamAdmins counts other admins granted through this user's chain
+	// who would also lose access if this user were revoked.
+	DownstreamAdmins int       `json:"downstream_admins"`
+	CreatedAt        time.Time `json:"created_at"`
 
 	AvailableTokens  int64 `json:"available_tokens"`
 	HeldTokens       int64 `json:"held_tokens"`
@@ -270,37 +288,143 @@ type adminUserView struct {
 	UsedMicros       int64 `json:"used_micros"`
 }
 
-func (s *Server) backofficeUsers(c fiber.Ctx) error {
-	rows, err := store.Users(c.Context(), s.Store.DB)
-	if err != nil {
-		return err
+func buildAdminUserViews(rows []store.AdminUser, viewerID uuid.UUID, serverDailyCapMicros int64) []adminUserView {
+	byID := make(map[uuid.UUID]store.AdminUser, len(rows))
+	children := make(map[uuid.UUID][]uuid.UUID)
+	for _, u := range rows {
+		byID[u.ID] = u
+		if u.IsAdmin && u.AdminGrantedBy.Valid {
+			children[u.AdminGrantedBy.UUID] = append(children[u.AdminGrantedBy.UUID], u.ID)
+		}
 	}
+
+	// Walk up active admin_granted_by links from start, returning ancestor IDs
+	// from closest parent to root (cycle-safe).
+	ancestors := func(start uuid.UUID) []uuid.UUID {
+		u, ok := byID[start]
+		if !ok || !u.IsAdmin {
+			return nil
+		}
+		seen := map[uuid.UUID]bool{start: true}
+		var out []uuid.UUID
+		cur := u.AdminGrantedBy
+		for cur.Valid && !seen[cur.UUID] {
+			p, ok := byID[cur.UUID]
+			if !ok || !p.IsAdmin {
+				break
+			}
+			seen[p.ID] = true
+			out = append(out, p.ID)
+			cur = p.AdminGrantedBy
+		}
+		return out
+	}
+
+	// Count active downstream admins strictly below start.
+	downstreamCount := func(start uuid.UUID) int {
+		u, ok := byID[start]
+		if !ok || !u.IsAdmin {
+			return 0
+		}
+		seen := map[uuid.UUID]bool{start: true}
+		queue := append([]uuid.UUID(nil), children[start]...)
+		n := 0
+		for len(queue) > 0 {
+			id := queue[0]
+			queue = queue[1:]
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			n++
+			queue = append(queue, children[id]...)
+		}
+		return n
+	}
+
+	viewerAncestors := make(map[uuid.UUID]bool)
+	for _, id := range ancestors(viewerID) {
+		viewerAncestors[id] = true
+	}
+
 	users := make([]adminUserView, 0, len(rows))
 	for _, u := range rows {
 		available := u.CreditMicros - u.HeldMicros
-		capTokens := billing.Tokens(s.Ledger.DailyCapMicros)
+		capTokens := billing.Tokens(serverDailyCapMicros)
 		var own *int64
 		if u.DailyCapMicros.Valid {
 			t := billing.Tokens(u.DailyCapMicros.Int64)
 			capTokens, own = t, &t
 		}
+		var grantedBy *uuid.UUID
+		var grantedByEmail string
+		var grantedAt *time.Time
+		chain := []string{}
+		canRevoke := false
+		if u.IsAdmin {
+			if u.AdminGrantedBy.Valid {
+				id := u.AdminGrantedBy.UUID
+				grantedBy = &id
+				if g, ok := byID[id]; ok {
+					grantedByEmail = g.Email
+				}
+			}
+			if u.AdminGrantedAt != nil {
+				t := *u.AdminGrantedAt
+				grantedAt = &t
+			}
+			anc := ancestors(u.ID)
+			if len(anc) > 0 {
+				chain = make([]string, len(anc))
+				for i, id := range anc {
+					chain[len(anc)-1-i] = byID[id].Email
+					if id == viewerID {
+						canRevoke = true
+					}
+				}
+			}
+		}
 		users = append(users, adminUserView{
-			ID:               u.ID,
-			Email:            u.Email,
-			IsAdmin:          u.IsAdmin,
-			CreatedAt:        u.CreatedAt,
-			AvailableTokens:  billing.Tokens(available),
-			HeldTokens:       billing.Tokens(u.HeldMicros),
-			PurchasedTokens:  billing.Tokens(u.PurchasedMicros),
-			UsedTokens:       billing.Tokens(u.UsedMicros),
-			SpentTodayTokens: billing.Tokens(u.SpentTodayMicros),
-			DailyCapTokens:   capTokens,
-			OwnCapTokens:     own,
-			PromptTokens:     u.PromptTokens,
-			CompletionTokens: u.CompletionTokens,
-			Requests:         u.Requests,
-			UsedMicros:       u.UsedMicros,
+			ID:                  u.ID,
+			Email:               u.Email,
+			IsAdmin:             u.IsAdmin,
+			IsSelf:              u.ID == viewerID,
+			AdminGrantedBy:      grantedBy,
+			AdminGrantedByEmail: grantedByEmail,
+			AdminGrantedAt:      grantedAt,
+			AdminChain:          chain,
+			CanRevokeAdmin:      canRevoke,
+			IsChainAncestor:     viewerAncestors[u.ID],
+			DownstreamAdmins:    downstreamCount(u.ID),
+			CreatedAt:           u.CreatedAt,
+			AvailableTokens:     billing.Tokens(available),
+			HeldTokens:          billing.Tokens(u.HeldMicros),
+			PurchasedTokens:     billing.Tokens(u.PurchasedMicros),
+			UsedTokens:          billing.Tokens(u.UsedMicros),
+			SpentTodayTokens:    billing.Tokens(u.SpentTodayMicros),
+			DailyCapTokens:      capTokens,
+			OwnCapTokens:        own,
+			PromptTokens:        u.PromptTokens,
+			CompletionTokens:    u.CompletionTokens,
+			Requests:            u.Requests,
+			UsedMicros:          u.UsedMicros,
 		})
+	}
+	return users
+}
+
+func (s *Server) adminUsers(ctx context.Context, viewerID uuid.UUID) ([]adminUserView, error) {
+	rows, err := store.Users(ctx, s.Store.DB)
+	if err != nil {
+		return nil, err
+	}
+	return buildAdminUserViews(rows, viewerID, s.Ledger.DailyCapMicros), nil
+}
+
+func (s *Server) backofficeUsers(c fiber.Ctx) error {
+	users, err := s.adminUsers(c.Context(), mustAuth(c).UserID)
+	if err != nil {
+		return err
 	}
 	return c.JSON(fiber.Map{"users": users})
 }
@@ -670,4 +794,34 @@ func (s *Server) putDailyCap(c fiber.Ctx) error {
 		return err
 	}
 	return s.backofficeUsers(c)
+}
+
+// grantAdmin gives a user backoffice access under the caller's chain.
+func (s *Server) grantAdmin(c fiber.Ctx) error {
+	id, err := userParam(c)
+	if err != nil {
+		return err
+	}
+	if err := s.Store.GrantAdmin(c.Context(), mustAuth(c).UserID, id); err != nil {
+		return err
+	}
+	return s.backofficeUsers(c)
+}
+
+// revokeAdmin removes backoffice access from a user in the caller's downstream
+// chain and cascades to everyone granted through them.
+func (s *Server) revokeAdmin(c fiber.Ctx) error {
+	id, err := userParam(c)
+	if err != nil {
+		return err
+	}
+	revoked, err := s.Store.RevokeAdmin(c.Context(), mustAuth(c).UserID, id)
+	if err != nil {
+		return err
+	}
+	users, err := s.adminUsers(c.Context(), mustAuth(c).UserID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"users": users, "revoked": revoked})
 }

@@ -99,6 +99,7 @@
 	});
 	const enabledCount = $derived(st?.models.filter((m) => m.enabled).length ?? 0);
 	const enabledModels = $derived((st?.models ?? []).filter((m) => m.enabled));
+	const selfID = $derived(users?.find((u) => u.is_self)?.id ?? '');
 
 	// Single model mode: offer one model to everyone, or all of them again.
 	async function toggleSingle() {
@@ -323,8 +324,8 @@
 				</button>
 			</div>
 			<p class="muted">
-				Accounts and their token budgets. Only billing and token counts are shown; chats and files
-				stay encrypted and unreadable here.
+				Accounts, backoffice access and token budgets. Only billing and token counts are shown;
+				chats and files stay encrypted and unreadable here.
 			</p>
 			{#if usersError}
 				<Alert title="Could not load users" ondismiss={() => (usersError = '')}><p>{usersError}</p></Alert>
@@ -354,10 +355,25 @@
 								{#each users as u (u.id)}
 									<tr>
 										<td>
-											<span class="email">{u.email}</span>
+											<span class="email">
+												{u.email}{#if u.is_self} <span class="tag">You</span>{/if}
+											</span>
 											<span class="sub">Joined {joined(u.created_at)}</span>
 										</td>
-										<td>{u.is_admin ? 'Admin' : 'Member'}</td>
+										<td>
+											{#if u.is_admin}
+												Admin
+												<span class="sub">
+													{#if !u.admin_granted_by}
+														Root
+													{:else}
+														by {u.admin_granted_by === selfID ? 'you' : (u.admin_granted_by_email || 'admin')}
+													{/if}
+												</span>
+											{:else}
+												Member
+											{/if}
+										</td>
 										<td class="num">{count(u.available_tokens)}</td>
 										<td class="num">
 											{count(u.used_tokens)}
@@ -384,7 +400,7 @@
 									{#if managing === u.id}
 										<tr>
 											<td colspan="9">
-												<UserManage user={u} onchange={(list) => (users = list)} />
+												<UserManage user={u} {users} onchange={(list) => (users = list)} />
 											</td>
 										</tr>
 									{/if}

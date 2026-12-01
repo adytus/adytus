@@ -50,6 +50,14 @@ export type UserUsage = {
 	id: string;
 	email: string;
 	is_admin: boolean;
+	is_self: boolean;
+	admin_granted_by: string | null;
+	admin_granted_by_email?: string;
+	admin_granted_at?: string;
+	admin_chain: string[];
+	can_revoke_admin: boolean;
+	is_chain_ancestor: boolean;
+	downstream_admins: number;
 	created_at: string;
 	available_tokens: number;
 	held_tokens: number;
@@ -205,6 +213,8 @@ export const api = {
 		call<VoucherList>('POST', '/vouchers', { code, percent, expires_at }),
 	endVoucher: (id: string) => call<VoucherList>('POST', `/vouchers/${id}/end`),
 	users: () => call<{ users: UserUsage[] }>('GET', '/users'),
+	grantAdmin: (id: string) => call<{ users: UserUsage[] }>('POST', `/users/${id}/admin`),
+	revokeAdmin: (id: string) => call<{ users: UserUsage[]; revoked: string[] }>('DELETE', `/users/${id}/admin`),
 	// tokens > 0 gives, < 0 takes.
 	adjustCredit: (id: string, tokens: number, note: string) =>
 		call<{ users: UserUsage[] }>('POST', `/users/${id}/credit`, { tokens, note }),

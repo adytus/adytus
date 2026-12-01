@@ -91,15 +91,17 @@ The API reads its config from the environment. In bash or zsh, load `.env` with 
 
 Admins set the model whitelist (provider, upstream, name, description, prices, limits, default) and the OpenRouter, Ollama and NEAR AI endpoints (picked from a list of known ones, or a custom URL) and keys for the whole server; changes apply to the next message, without a restart. A model can be rebranded with a description and an identity instruction, which goes into its system prompt so it introduces itself as that name rather than its upstream one. Single model mode offers one model to everyone — the picker disappears and older chats move to it on their next message. `LLM_*` and `MODELS_FILE` only seed the database on first start; after that the backoffice owns them. Keys are sealed with `SERVER_KEY` and never sent back, only their last four characters.
 
-Under **Users**, admins can give or take a user's tokens (each change is recorded in the ledger with a note and who made it) and set a user's own daily cap, or none, in place of `DAILY_CAP_MICROS`. That's how a demo or support account gets credit without a payment.
+Under **Users**, admins can give or take a user's tokens (each change is recorded in the ledger with a note and who made it), set a user's own daily cap, or none, in place of `DAILY_CAP_MICROS`, and grant or revoke backoffice access. That's how a demo or support account gets credit without a payment.
 
 NEAR payments are set entirely in the backoffice (**Payments → NEAR**): network, RPC, deposit contract, USDC token, price feed and limits. Deploy `contracts/near-deposit` first (see its README), run **Test these settings**, then switch them on. Base payments still come from the `BASE_*` environment variables.
 
-There's no UI to grant access. Set the flag by hand:
+The first (root) admin is set by hand in SQL:
 
 ```sh
 docker compose exec postgres psql -U adytus -c "UPDATE users SET is_admin = true WHERE email = 'you@example.com'"
 ```
+
+From **Users**, any admin can grant backoffice access to another account, forming a grant chain (`users.admin_granted_by`). An admin can only revoke access from admins downstream in their own chain — never themselves, the admin who granted them, anyone higher in the chain, root admins, or admins in another branch — and revoking an admin cascades to everyone granted through them.
 
 `GET /api/me` then lists `"privileges": ["backoffice"]` and the rail shows a Backoffice link. The backoffice is its own bundle (`apps/backoffice`, built to `dist/`), not part of the web app: the API serves it from `BACKOFFICE_DIR` at `/api/backoffice/ui/` behind the same admin check as its endpoints, with `Cache-Control: no-store`, and answers 404 to everyone else. The web app only holds a loader that imports it by URL. Admin rights are read from the database on every request, so revoking them is immediate. They give no access to anyone's chats or files.
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { api, type UserUsage } from './api.ts';
 
-	// Credit and daily cap for one user. Both reply with the refreshed list.
-	let { user, onchange }: { user: UserUsage; onchange: (users: UserUsage[]) => void } = $props();
+	// Credit, daily cap and backoffice access for one user. Each action replies
+	// with the refreshed list.
+	let { user, users, onchange }: { user: UserUsage; users: UserUsage[]; onchange: (users: UserUsage[]) => void } = $props();
 
 	let tokens = $state<number | null>(null);
 	let note = $state('');
@@ -12,19 +13,23 @@
 	let error = $state('');
 	let done = $state('');
 
+	const selfID = $derived(users.find((u) => u.is_self)?.id ?? '');
+	const grantedOn = (s: string) => new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
 	$effect.pre(() => {
 		const own = user.own_cap_tokens;
 		capMode = own === null ? 'default' : own === 0 ? 'none' : 'custom';
 		capTokens = own && own > 0 ? own : null;
 	});
 
-	async function run(key: string, fn: () => Promise<{ users: UserUsage[] }>, ok: string) {
+	async function run<T extends { users: UserUsage[] }>(key: string, fn: () => Promise<T>, ok: string | ((res: T) => string)) {
 		busy = key;
 		error = '';
 		done = '';
 		try {
-			onchange((await fn()).users);
-			done = ok;
+			const res = await fn();
+			onchange(res.users);
+			done = typeof ok === 'function' ? ok(res) : ok;
 		} catch (err) {
 			error = (err as Error).message;
 		} finally {
@@ -53,6 +58,45 @@
 			return;
 		}
 		void run('cap', () => api.setDailyCap(user.id, value), 'Daily cap saved.');
+	}
+
+	function downstreamEmails(rootID: string): string[] {
+		const seen = new Set<string>([rootID]);
+		const queue: string[] = [rootID];
+		const out: string[] = [];
+		while (queue.length > 0) {
+			const cur = queue.shift()!;
+			for (const u of users) {
+				if (u.is_admin && u.admin_granted_by === cur && !seen.has(u.id)) {
+					seen.add(u.id);
+					out.push(u.email);
+					queue.push(u.id);
+				}
+			}
+		}
+		return out;
+	}
+
+	function grantAdmin() {
+		if (!confirm(`Grant backoffice access to ${user.email}? They will be able to change server settings and grant access to others under them.`)) return;
+		void run('admin', () => api.grantAdmin(user.id), 'Granted admin access.');
+	}
+
+	function revokeAdmin() {
+		const downstream = downstreamEmails(user.id);
+		const prompt =
+			downstream.length > 0
+				? `Remove backoffice access from ${user.email}? This will also remove access from ${downstream.length} downstream ${downstream.length === 1 ? 'admin' : 'admins'}: ${downstream.join(', ')}.`
+				: `Remove backoffice access from ${user.email}?`;
+		if (!confirm(prompt)) return;
+		void run(
+			'admin',
+			() => api.revokeAdmin(user.id),
+			(res) =>
+				res.revoked.length > 1
+					? `Removed admin access from ${res.revoked.length} accounts.`
+					: 'Removed admin access.'
+		);
 	}
 </script>
 
@@ -97,6 +141,54 @@
 		</div>
 	</form>
 
+	<div class="block">
+		<h4>Backoffice access</h4>
+		{#if user.is_admin}
+			{#if !user.admin_granted_by}
+				<p class="hint">Root admin (granted directly in the database).</p>
+			{:else}
+				<p class="hint">
+					Granted by {user.admin_granted_by === selfID ? 'you' : (user.admin_granted_by_email || 'admin')}{#if user.admin_granted_at} on {grantedOn(user.admin_granted_at)}{/if}.
+				</p>
+				{#if user.admin_chain.length > 0}
+					<p class="hint chain">Chain: {[...user.admin_chain, user.email].join(' → ')}</p>
+				{/if}
+			{/if}
+
+			{#if user.can_revoke_admin}
+				{#if user.downstream_admins > 0}
+					<p class="hint">
+						Revoking their access also removes {user.downstream_admins} downstream {user.downstream_admins === 1 ? 'admin' : 'admins'} granted through them.
+					</p>
+				{/if}
+				<div class="line">
+					<button type="button" class="btn danger" disabled={busy !== ''} onclick={revokeAdmin}>
+						{busy === 'admin' ? 'Revoking…' : 'Revoke admin access'}
+					</button>
+				</div>
+			{:else if user.is_self}
+				<p class="hint">You cannot remove your own admin access.</p>
+			{:else if user.is_chain_ancestor}
+				<p class="hint">Higher in your admin chain — you cannot revoke their access.</p>
+			{:else if !user.admin_granted_by}
+				<p class="hint">Root admin access can only be removed in the database.</p>
+			{:else}
+				<p class="hint">Granted outside your chain — only an admin above them in their chain can revoke their access.</p>
+			{/if}
+		{:else}
+			<p class="hint">
+				Give this account backoffice access under your chain. They can manage models, providers,
+				payments and users, and grant access to others. You can revoke them (and anyone they grant)
+				at any time; they cannot revoke you or anyone above you.
+			</p>
+			<div class="line">
+				<button type="button" class="btn" disabled={busy !== ''} onclick={grantAdmin}>
+					{busy === 'admin' ? 'Granting…' : 'Grant admin access'}
+				</button>
+			</div>
+		{/if}
+	</div>
+
 	{#if error}<p class="msg bad" role="alert">{error}</p>{:else if done}<p class="msg ok" role="status">{done}</p>{/if}
 </div>
 
@@ -107,7 +199,8 @@
 		padding: 0.75rem 0 1rem;
 		white-space: normal;
 	}
-	form {
+	form,
+	.block {
 		display: grid;
 		gap: 0.375rem;
 	}
@@ -120,6 +213,9 @@
 		margin: 0;
 		font-size: 0.8125rem;
 		color: var(--muted);
+	}
+	.chain {
+		overflow-wrap: anywhere;
 	}
 	.line {
 		display: flex;
