@@ -13,17 +13,23 @@ search:
   safe_search: 1
   formats: [html, json]
 engines:
-  # DuckDuckGo and Google CSE block datacenter IPs with CAPTCHAs or unusual-
-  # traffic pages. These engines are the ones that still answer from Railway.
+  # DuckDuckGo and Google block datacenter IPs with CAPTCHAs or unusual-traffic
+  # pages. Brave's result links are opaque redirects, and Yahoo answers with
+  # unrelated regional results from Railway. Mwmbl and Yandex return normal,
+  # citable URLs.
   - name: duckduckgo
     disabled: true
   - name: google cse
     disabled: true
-  - name: bing
-    disabled: false
   - name: brave
-    disabled: false
-  - name: qwant
-    disabled: false
+    disabled: true
   - name: yahoo
+    disabled: true
+  - name: bing
+    disabled: true
+  - name: qwant
+    disabled: true
+  - name: mwmbl
+    disabled: false
+  - name: yandex
     disabled: false
