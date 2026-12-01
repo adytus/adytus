@@ -55,6 +55,7 @@
 	const glyphs: Record<string, { mark: string; line: string }> = {
 		calculator: { mark: '=', line: 'var(--line-blue)' },
 		web_search: { mark: '?', line: 'var(--line-yellow)' },
+		open_page: { mark: '↗', line: 'var(--line-blue)' },
 		python: { mark: 'Py', line: 'var(--line-green)' }
 	};
 	const withTools = $derived(app.models.filter((m) => m.tools));
@@ -139,7 +140,7 @@
 							<p class="name" id="tool-{t.id}">{t.name}</p>
 							<p class="desc">{t.description}</p>
 							{#if t.leaves_server}
-								<p class="leaves">Leaves this server: your search text goes to public search engines.</p>
+								<p class="leaves">Sends requests to external websites.</p>
 							{/if}
 						</div>
 						<button

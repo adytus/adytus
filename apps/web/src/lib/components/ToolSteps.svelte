@@ -17,13 +17,15 @@
 		calculator: 'Calculated',
 		python: 'Ran Python',
 		read_document: 'Read',
-		web_search: 'Searched the web'
+		web_search: 'Searched the web',
+		open_page: 'Opened page'
 	};
 	const pending: Record<string, string> = {
 		calculator: 'Calculating',
 		python: 'Running Python',
 		read_document: 'Reading',
-		web_search: 'Searching the web'
+		web_search: 'Searching the web',
+		open_page: 'Opening page'
 	};
 
 	// A python step in a question that wasn't about code is the model working
@@ -38,7 +40,7 @@
 	function args(s: ToolStep): string {
 		try {
 			const a = JSON.parse(s.input);
-			return a.expression ?? a.query ?? a.code ?? a.name ?? s.input;
+			return a.expression ?? a.query ?? a.url ?? a.code ?? a.name ?? s.input;
 		} catch {
 			return s.input;
 		}

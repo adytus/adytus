@@ -46,14 +46,14 @@ func TestSearchAndObserver(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	reg, err := NewRegistry(NewSearch(srv.URL), nil, nil)
+	reg, err := NewRegistry(NewSearch(srv.URL), nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ids := reg.Enabled(nil); len(ids) != 1 || ids[0] != Calculator {
-		t.Fatalf("defaults: %v (search must be opt-in)", ids)
+	if ids := reg.Enabled(nil); len(ids) != 2 || ids[0] != Calculator || ids[1] != WebSearch {
+		t.Fatalf("defaults: %v", ids)
 	}
-	if ids := reg.Enabled(map[string]bool{WebSearch: true, Calculator: false}); len(ids) != 1 || ids[0] != WebSearch {
+	if ids := reg.Enabled(map[string]bool{WebSearch: false}); len(ids) != 1 || ids[0] != Calculator {
 		t.Fatalf("choices: %v", ids)
 	}
 
@@ -69,7 +69,7 @@ func TestSearchAndObserver(t *testing.T) {
 }
 
 func TestObservedReportsSteps(t *testing.T) {
-	reg, err := NewRegistry(nil, nil, nil)
+	reg, err := NewRegistry(nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

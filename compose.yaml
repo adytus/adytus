@@ -42,6 +42,39 @@ services:
     volumes:
       - ./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro
 
+  browser-egress:
+    profiles: [browsing]
+    build:
+      context: ./deploy/browser
+      target: gateway
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      BROWSER_WORKER_TOKEN: ${BROWSER_WORKER_TOKEN:-}
+    ports: ["127.0.0.1:8765:8765"]
+    networks: [browser-private, browser-egress]
+
+  browser:
+    profiles: [browsing]
+    build:
+      context: ./deploy/browser
+      target: browser
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 128
+    shm_size: 256m
+    environment:
+      BROWSER_WORKER_TOKEN: ${BROWSER_WORKER_TOKEN:-}
+    networks: [browser-private]
+
+networks:
+  browser-private:
+    internal: true
+  browser-egress:
+
 volumes:
   pgdata:
   s3data:

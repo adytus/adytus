@@ -1,7 +1,7 @@
 # The API with the backoffice UI, the Python sandbox (Deno and Pyodide) and
 # the document reader baked in. Build from the repo root:
 #   docker build -f deploy/api/Dockerfile -t adytus-api .
-# Search needs SearXNG, which a PaaS doesn't run, so SEARXNG_URL is empty.
+# Web tools use separately configured SearXNG and browser services.
 
 FROM oven/bun:1 AS backoffice
 WORKDIR /src/apps/backoffice

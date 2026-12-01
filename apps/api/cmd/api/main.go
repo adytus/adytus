@@ -105,7 +105,7 @@ func run() error {
 	return srv.App.Listen(cfg.Addr)
 }
 
-// buildTools sets up the tools. Search is left out without SEARXNG_URL; the
+// buildTools sets up the tools. Search and page reading need configured backends; the
 // Python sandbox and document reader are always there, so the API won't start
 // without Deno and Pyodide. The returned func releases them.
 func buildTools(ctx context.Context, cfg *config.Config) (*tools.Registry, func(), error) {
@@ -131,7 +131,11 @@ func buildTools(ctx context.Context, cfg *config.Config) (*tools.Registry, func(
 		_ = py.Close(ctx)
 		_ = docs.Close()
 	}
-	reg, err := tools.NewRegistry(search, py, docs)
+	var browser *tools.Browser
+	if cfg.BrowserURL != "" {
+		browser = tools.NewBrowser(cfg.BrowserURL, cfg.BrowserToken)
+	}
+	reg, err := tools.NewRegistry(search, py, docs, browser)
 	if err != nil {
 		release()
 		return nil, nil, err

@@ -226,7 +226,7 @@ func newEnvWith(t *testing.T, py tools.PythonRunner) *env {
 	if py != nil {
 		docs = tools.NewDocuments()
 	}
-	registry, err := tools.NewRegistry(nil, py, docs)
+	registry, err := tools.NewRegistry(nil, py, docs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -824,7 +824,7 @@ func (noopLedger) Release(context.Context, uuid.UUID) error                     
 // TestReplyRunsToolCallAfterPreamble covers the streaming loop directly, so it
 // runs without a database too.
 func TestReplyRunsToolCallAfterPreamble(t *testing.T) {
-	registry, err := tools.NewRegistry(nil, nil, nil)
+	registry, err := tools.NewRegistry(nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -877,7 +877,7 @@ func TestReplyRunsToolCallAfterPreamble(t *testing.T) {
 // the last round gets one call without them, and answers, instead of the
 // reply ending in an error.
 func TestReplyWrapsUpAtToolLimit(t *testing.T) {
-	registry, err := tools.NewRegistry(nil, nil, nil)
+	registry, err := tools.NewRegistry(nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

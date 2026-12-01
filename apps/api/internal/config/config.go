@@ -48,6 +48,8 @@ type Config struct {
 	// is always on: it runs Pyodide under Deno, from the directory that
 	// deploy/pyodide/fetch.ts fills (the image has it at /app/pyodide).
 	SearxngURL     string        `env:"SEARXNG_URL" envDefault:"http://127.0.0.1:8888"`
+	BrowserURL     string        `env:"BROWSER_WORKER_URL"`
+	BrowserToken   string        `env:"BROWSER_WORKER_TOKEN"`
 	PyodideDir     string        `env:"PYODIDE_DIR" envDefault:".pyodide"`
 	PythonWarm     int           `env:"PYTHON_WARM" envDefault:"1"`
 	PythonTimeout  time.Duration `env:"PYTHON_TIMEOUT" envDefault:"30s"`
@@ -93,6 +95,9 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("SERVER_KEY must be 32 bytes, base64 encoded")
 	}
 	c.ServerKey = key
+	if c.BrowserURL != "" && c.BrowserToken == "" {
+		return nil, fmt.Errorf("BROWSER_WORKER_TOKEN is required when BROWSER_WORKER_URL is set")
+	}
 	switch c.LLMProvider {
 	case "openrouter", "ollama", "nearai":
 	default:
