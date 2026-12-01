@@ -31,8 +31,13 @@ Never push the whole monorepo to `ui`: Vercel builds that repository as the web 
 - **API** (`apps/api`, image from `deploy/api/Dockerfile`): Railway, from the `backend` mirror. It runs migrations on start and serves the backoffice bundle.
 - **Browser gateway** (`deploy/browser/Dockerfile.gateway`): Railway, from the `backend` mirror. Authenticates the API and forwards page renders.
 - **Browser renderer** (`deploy/browser/Dockerfile.renderer`): Railway, from the `backend` mirror. Runs Camoufox.
+- **Search** (`deploy/searxng/Dockerfile`): Railway, from the `backend` mirror. Runs SearXNG for the search tool.
 - **Web** (`apps/web`): Vercel, from the `ui` subtree.
 - **NEAR deposit contract** (`contracts/near-deposit`): deployed by hand with near-cli-rs; see its README. Its account is then set in the backoffice under **Payments → NEAR**.
+
+## Web search
+
+On Railway, run `searxng` as a private service from `deploy/searxng/Dockerfile` with `SEARXNG_SECRET` set to a random value. Then set `SEARXNG_URL=http://searxng.railway.internal:8080` on the API. No public domain is needed. Locally, Compose provides it at `http://127.0.0.1:8888`.
 
 ## Web browsing
 
