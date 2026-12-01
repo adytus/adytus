@@ -1,0 +1,23 @@
+# Camoufox page renderer. It reads pages through the gateway's private egress
+# port, never the public internet directly.
+FROM python:3.12-slim-bookworm
+
+# Playwright's Firefox dependencies pull in fonts and the GTK/X11 libraries
+# headless Firefox needs. aiohttp is shared with the gateway.
+RUN pip install --no-cache-dir aiohttp==3.14.5 camoufox==0.5.9 \
+    && python -m playwright install-deps firefox \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 browser \
+    && mkdir -p /usr/local/lib/python3.12/site-packages/fpgen/data \
+    && chown -R browser:browser /usr/local/lib/python3.12/site-packages/fpgen
+
+WORKDIR /app
+COPY --chown=browser:browser deploy/browser/common.py deploy/browser/renderer.py ./
+
+# Download Camoufox into the app user's home at build time, so the container
+# never fetches a browser at run time.
+USER browser
+RUN camoufox fetch
+
+EXPOSE 8765
+CMD ["python", "renderer.py"]

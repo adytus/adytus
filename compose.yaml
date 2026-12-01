@@ -45,8 +45,8 @@ services:
   browser-egress:
     profiles: [browsing]
     build:
-      context: ./deploy/browser
-      target: gateway
+      context: .
+      dockerfile: deploy/browser/Dockerfile.gateway
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -58,8 +58,8 @@ services:
   browser:
     profiles: [browsing]
     build:
-      context: ./deploy/browser
-      target: browser
+      context: .
+      dockerfile: deploy/browser/Dockerfile.renderer
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
