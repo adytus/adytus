@@ -188,7 +188,8 @@ func TestBackofficeSingleModelAndRebrand(t *testing.T) {
 	if chat := e.must(200, "GET", "/api/chats/"+hands, nil)["chat"].(map[string]any); chat["model"] != "cheap" {
 		t.Fatalf("chat model = %v, want cheap", chat["model"])
 	}
-	if got := e.llm.lastMsgs[0].Content; got != "sys\n\nYou are Adytus One." {
+	got := e.llm.lastMsgs[0].Content
+	if !strings.HasPrefix(got, "sys\n\nYou are Adytus One.\n\nCurrent date and time (UTC): ") {
 		t.Fatalf("system prompt = %q", got)
 	}
 

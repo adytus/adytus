@@ -528,6 +528,10 @@ func (s *Server) sendMessage(c fiber.Ctx) error {
 	if spec.Identity != "" {
 		system += "\n\n" + spec.Identity
 	}
+	// Models have no clock of their own. Give every reply the request time in
+	// UTC, since the API has no per-user timezone, so it can resolve "today",
+	// "tomorrow" and similar questions.
+	system += "\n\nCurrent date and time (UTC): " + time.Now().UTC().Format("Monday, 2 January 2006 at 15:04") + "."
 	if opensFiles {
 		var ids []uuid.UUID
 		for _, m := range append(history, messageView{messageBody: userMsg}) {
