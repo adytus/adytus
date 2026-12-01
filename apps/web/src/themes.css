@@ -1,0 +1,243 @@
+/* Light is the default. The System option lets the browser choose between
+   the light and dark colors, including when the device appearance changes. */
+:root,
+.theme-preview {
+	color-scheme: light;
+	--black: light-dark(#efede9, #151817);
+	--surface: light-dark(#ffffff, #1d221f);
+	--surface-2: light-dark(#e7e4df, #282e2b);
+	--stock: var(--surface);
+	--stock-dim: light-dark(#c9c5be, #55665e);
+	--deep: var(--surface);
+	--paper: light-dark(#1c1c1c, #eeefed);
+	--ink: var(--paper);
+	--headline: var(--paper);
+	--muted: light-dark(#62615e, #a6ada9);
+	--text-soft: light-dark(#5b5a57, #c0c7c3);
+	--rule: light-dark(#dbd8d3, #39443e);
+	--teal: light-dark(#104a4f, #83d5ca);
+	--mist: light-dark(#e5ecea, #263b36);
+	--line-blue: var(--teal);
+	--line-yellow: light-dark(#805b18, #e8be72);
+	--line-red: light-dark(#af3d2c, #f49a8d);
+	--line-purple: light-dark(#5a5f8f, #beaef3);
+	--line-green: light-dark(#256949, #8cd6ad);
+	--on-accent: light-dark(#ffffff, #151817);
+	--action: light-dark(#1c1c1c, #9cddd2);
+	--action-hover: light-dark(#3a3a3a, #b7ece2);
+	--on-action: light-dark(#ffffff, #14211f);
+	--message: light-dark(#1c1c1c, #284743);
+	--on-message: light-dark(#ffffff, #e3f7f1);
+	--font: 'Figtree', 'Helvetica Neue', Arial, sans-serif;
+}
+
+[data-theme='system'] {
+	color-scheme: light dark;
+}
+
+[data-theme='dark'],
+[data-theme='midnight'] {
+	color-scheme: dark;
+}
+
+[data-theme='sepia'] {
+	--black: #f3e6cf;
+	--surface: #fff6e4;
+	--surface-2: #ebdcc1;
+	--stock-dim: #bca78a;
+	--paper: #36271d;
+	--muted: #6b5441;
+	--text-soft: #5b4738;
+	--rule: #d7c4a5;
+	--teal: #7b471f;
+	--mist: #f0dfc3;
+	--line-yellow: #765118;
+	--line-red: #a63f32;
+	--line-purple: #704776;
+	--line-green: #366243;
+	--action: #694020;
+	--action-hover: #805026;
+	--message: #4b3426;
+}
+
+[data-theme='midnight'] {
+	--black: #111626;
+	--surface: #1a2134;
+	--surface-2: #232c43;
+	--stock-dim: #586582;
+	--paper: #eef1fb;
+	--muted: #a6b1cd;
+	--text-soft: #c4cde2;
+	--rule: #374362;
+	--teal: #aec0ff;
+	--mist: #283653;
+	--line-yellow: #f1c579;
+	--line-red: #f4a0ab;
+	--line-purple: #cfaff8;
+	--line-green: #90d9c0;
+	--on-accent: #151a2a;
+	--action: #bdc9ff;
+	--action-hover: #d0d9ff;
+	--on-action: #182039;
+	--message: #343f68;
+	--on-message: #f0f3ff;
+}
+
+/* Shared component styles. */
+:root .ticket {
+	background: var(--stock);
+	border: 1px solid var(--rule);
+	border-radius: 16px;
+	box-shadow: 0 1px 2px rgb(28 28 28 / 0.04);
+}
+:root .micro {
+	letter-spacing: 0.06em;
+	color: var(--muted);
+	opacity: 1;
+}
+
+:root .btn {
+	border: 1px solid var(--rule);
+	font-weight: 600;
+}
+:root .btn:hover:not(:disabled) {
+	background: var(--surface-2);
+}
+:root .btn.primary {
+	background: var(--action);
+	border-color: var(--action);
+	color: var(--on-action);
+}
+:root .btn.primary:hover:not(:disabled) {
+	background: var(--action-hover);
+}
+/* Fields. */
+:root .field input,
+:root .field select,
+:root textarea {
+	border: 1px solid var(--rule);
+	border-radius: 12px;
+	background: var(--surface);
+}
+
+/* Type: Figtree has no width axis, so drop the condensed display styling. */
+:root h1,
+:root h2,
+:root h3,
+:root .blank-head,
+:root .wordmark,
+:root .title,
+:root .left,
+:root .pay {
+	font-stretch: 100%;
+	letter-spacing: -0.025em;
+}
+:root h1,
+:root .blank-head {
+	font-weight: 700;
+	line-height: 1.05;
+}
+:root .wordmark {
+	font-weight: 700;
+	font-size: 1.5rem;
+	color: var(--ink);
+}
+
+/* Sidebar selections. */
+:root .rail {
+	background: var(--black);
+}
+:root .chat,
+:root .sections a {
+	border-radius: 10px;
+}
+:root .chat:hover,
+:root .sections a:hover {
+	background: var(--surface-2);
+	color: var(--ink);
+}
+:root .chat.active {
+	background: var(--stock);
+	color: var(--ink);
+	box-shadow: 0 0 0 1px var(--rule);
+}
+:root .sections a[aria-current='page'] {
+	background: var(--stock);
+	color: var(--ink);
+	box-shadow: 0 0 0 1px var(--rule);
+}
+:root .stop {
+	border-width: 2px;
+	border-color: var(--teal);
+}
+:root [aria-current='page'] .stop {
+	background: var(--teal);
+}
+:root .fare.ticket {
+	border-left: 1px solid var(--rule);
+}
+:root .fare.ticket:hover {
+	background: var(--surface-2);
+}
+:root .held {
+	color: var(--on-accent);
+	background: var(--teal);
+	border-radius: 999px;
+}
+
+/* Conversation bubbles. */
+:root .q.ticket {
+	background: var(--message);
+	color: var(--on-message);
+	border: 0;
+	border-radius: 20px;
+	box-shadow: none;
+}
+:root .q .att {
+	border-top-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+:root .scroll .column .a {
+	background: var(--surface-2);
+	border-radius: 20px;
+	padding: 0.875rem 1.125rem;
+	justify-self: start;
+	max-width: 100%;
+}
+:root .caret {
+	background: var(--teal);
+}
+:root .fare {
+	color: var(--teal);
+}
+
+/* Composer: a rounded field with a round send. */
+:root .composer {
+	border-top: 0;
+}
+:root .box {
+	border: 1px solid var(--rule);
+	border-radius: 28px;
+	padding: 0.4375rem 0.5rem 0.4375rem 0.4375rem;
+	box-shadow: 0 1px 3px rgb(28 28 28 / 0.06);
+}
+:root .box:focus-within {
+	border-color: var(--stock-dim);
+}
+:root .box .btn {
+	border-radius: 999px;
+}
+:root .picker {
+	border: 1px solid var(--rule);
+	border-radius: 16px;
+	background: var(--surface);
+}
+:root .chips li {
+	background: var(--surface-2);
+	border-radius: 999px;
+}
+
+/* Status notices. */
+:root .alert {
+	border: 1px solid color-mix(in srgb, var(--tone) 35%, var(--rule));
+	border-radius: 14px;
+}

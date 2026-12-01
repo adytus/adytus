@@ -5,7 +5,6 @@
 	import Alert from '#lib/components/Alert.svelte';
 	import RecoveryStub from '#lib/components/RecoveryStub.svelte';
 	import Wordmark from '#lib/components/Wordmark.svelte';
-	import { UI_MODE } from '#lib/theme.ts';
 
 	type Mode = 'login' | 'signup' | 'recover';
 	let mode = $state<Mode>('login');
@@ -143,7 +142,7 @@
 
 <main>
 	<section class="masthead">
-		<h1><Wordmark size={UI_MODE === 2 ? 4.5 : 1} /></h1>
+		<h1><Wordmark size={4.5} /></h1>
 		<p class="lede">
 			A private line to frontier models. Chats and files are encrypted with a key only your
 			password opens, and every reply is metered to the token.
@@ -305,7 +304,7 @@
 	.tabs {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		background: var(--ink);
+		background: var(--message);
 	}
 	.tabs button {
 		font: inherit;
@@ -314,7 +313,7 @@
 		padding: 0.75rem;
 		border: 0;
 		background: transparent;
-		color: var(--muted);
+		color: var(--on-message);
 		cursor: pointer;
 	}
 	.tabs button[aria-selected='true'] {

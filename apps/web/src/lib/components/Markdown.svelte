@@ -15,7 +15,6 @@
 	<Streamdown
 		content={text}
 		baseTheme="shadcn"
-		highlightTheme="github-dark"
 		allowedImagePrefixes={[]}
 		codeBlockMaxHeight={live ? '16rem' : undefined}
 	/>

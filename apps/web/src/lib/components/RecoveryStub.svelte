@@ -79,7 +79,7 @@
 		justify-content: space-between;
 		align-items: center;
 		gap: 1rem;
-		border-top: 2px dashed rgb(0 0 0 / 0.35);
+		border-top: 2px dashed var(--rule);
 		padding: 0.75rem 1.25rem;
 	}
 </style>

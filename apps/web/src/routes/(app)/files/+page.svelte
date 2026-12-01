@@ -362,7 +362,7 @@
 		z-index: 50;
 		display: grid;
 		place-items: center;
-		background: rgb(0 0 0 / 0.8);
+		background: color-mix(in srgb, var(--black) 90%, transparent);
 		border: 4px dashed var(--line-yellow);
 		pointer-events: none;
 	}

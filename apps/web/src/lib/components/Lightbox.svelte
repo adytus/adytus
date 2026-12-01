@@ -84,12 +84,16 @@
 
 <style>
 	.lightbox {
+		--muted: #b5b2ab;
+		--teal: #83d5ca;
+		--line-yellow: #e8be72;
 		position: fixed;
 		inset: 0;
 		z-index: 100;
 		display: grid;
 		grid-template-rows: auto minmax(0, 1fr) auto;
 		background: rgb(0 0 0 / 0.94);
+		color: #f3f4f3;
 		outline: none;
 	}
 	.top {
@@ -116,7 +120,7 @@
 		font: inherit;
 		font-size: 0.875rem;
 		font-weight: 600;
-		color: var(--paper);
+		color: inherit;
 		background: none;
 		border: 0;
 		cursor: pointer;
@@ -178,7 +182,7 @@
 		border-radius: 50%;
 		border: 0;
 		background: rgb(255 255 255 / 0.12);
-		color: var(--paper);
+		color: inherit;
 		font-size: 1.75rem;
 		line-height: 1;
 		cursor: pointer;

@@ -169,7 +169,7 @@ go run ./cmd/verify {page.url.origin} {result.message_id}</pre>
 		place-items: center;
 		font-weight: 700;
 		background: var(--line-red);
-		color: #fff;
+		color: var(--on-accent);
 	}
 	.ok .mark {
 		background: var(--line-green);

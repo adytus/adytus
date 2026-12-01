@@ -60,14 +60,10 @@
 		height: 1.375rem;
 		border-radius: 50%;
 		background: var(--tone);
-		color: #000;
+		color: var(--on-accent);
 		font-weight: 900;
 		font-size: 0.8125rem;
 		line-height: 1;
-	}
-	.error .mark,
-	.info .mark {
-		color: #fff;
 	}
 	.body {
 		display: grid;

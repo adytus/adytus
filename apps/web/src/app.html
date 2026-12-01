@@ -4,7 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
-		<meta name="color-scheme" content="dark" />
+		<script>
+			try {
+				const theme = localStorage.getItem('adytus-theme');
+				if (theme) document.documentElement.dataset.theme = theme;
+			} catch {
+				// Keep the default palette when storage is unavailable.
+			}
+		</script>
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 		<link

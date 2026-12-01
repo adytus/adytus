@@ -73,7 +73,7 @@
 	}
 	.bar {
 		height: 4px;
-		background: rgb(0 0 0 / 0.15);
+		background: var(--rule);
 		border-radius: 2px;
 		overflow: hidden;
 	}

@@ -19,14 +19,13 @@
 		font-stretch: 85%;
 		font-size: calc(var(--s) * 0.5);
 		line-height: 1;
-		color: #fff;
+		color: var(--on-accent);
 	}
 	.blue {
 		background: var(--line-blue);
 	}
 	.yellow {
 		background: var(--line-yellow);
-		color: #000;
 	}
 	.red {
 		background: var(--line-red);
@@ -36,6 +35,5 @@
 	}
 	.green {
 		background: var(--line-green);
-		color: #000;
 	}
 </style>

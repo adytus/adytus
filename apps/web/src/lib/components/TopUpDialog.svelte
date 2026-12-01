@@ -617,7 +617,8 @@
 		padding: 0.625rem 0;
 		border: 1px solid var(--rule);
 		border-radius: 12px;
-		background: #fff;
+		background: var(--surface);
+		color: var(--paper);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
@@ -730,7 +731,8 @@
 		padding: 0.75rem 0.875rem;
 		border: 1px solid var(--rule);
 		border-radius: 12px;
-		background: #fff;
+		background: var(--surface);
+		color: var(--paper);
 		font: inherit;
 		cursor: pointer;
 	}

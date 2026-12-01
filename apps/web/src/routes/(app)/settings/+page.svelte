@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, ApiError, type Tool } from '#lib/api.ts';
 	import { app } from '#lib/state.svelte.ts';
+	import { appearance, themes, type Theme } from '#lib/theme.svelte.ts';
 	import Alert from '#lib/components/Alert.svelte';
 	import ModelIcon from '#lib/components/ModelIcon.svelte';
 
@@ -57,6 +58,7 @@
 		python: { mark: 'Py', line: 'var(--line-green)' }
 	};
 	const withTools = $derived(app.models.filter((m) => m.tools));
+	const themeOptions = Object.keys(themes) as Theme[];
 </script>
 
 <div class="page">
@@ -67,6 +69,29 @@
 	{#if error}
 		<Alert title="Settings not saved" ondismiss={() => (error = '')}><p>{error}</p></Alert>
 	{/if}
+
+	<section aria-labelledby="appearance-h">
+		<h2 id="appearance-h">Appearance</h2>
+		<fieldset class="themes" aria-describedby="appearance-desc">
+			<legend class="sr-only">Theme</legend>
+			{#each themeOptions as theme (theme)}
+				<label class="theme-option">
+					<span class="theme-preview" data-theme={theme} aria-hidden="true"></span>
+					<span class="theme-label">
+						<input
+							type="radio"
+							name="theme"
+							value={theme}
+							checked={appearance.theme === theme}
+							onchange={() => appearance.select(theme)}
+						/>
+						{themes[theme]}
+					</span>
+				</label>
+			{/each}
+		</fieldset>
+		<p class="desc" id="appearance-desc">System follows your device appearance. Your choice is saved in this browser.</p>
+	</section>
 
 	<section aria-labelledby="chats-h">
 		<h2 id="chats-h">Chats</h2>
@@ -179,6 +204,71 @@
 		display: grid;
 		gap: 1rem;
 	}
+	.themes {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr));
+		gap: 0.625rem;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.theme-option {
+		display: grid;
+		gap: 0.625rem;
+		padding: 0.5rem;
+		border: 1px solid var(--rule);
+		border-radius: 12px;
+		background: var(--surface);
+		cursor: pointer;
+	}
+	.theme-option:hover {
+		border-color: var(--stock-dim);
+	}
+	.theme-option:has(input:checked) {
+		border-color: var(--teal);
+		background: var(--mist);
+	}
+	.theme-preview {
+		position: relative;
+		display: block;
+		height: 3.5rem;
+		border: 1px solid var(--rule);
+		border-radius: 7px;
+		background: var(--black);
+	}
+	.theme-preview::before {
+		content: '';
+		position: absolute;
+		inset: 0.375rem auto 0.375rem 0.375rem;
+		width: 22%;
+		border-radius: 3px;
+		background: var(--surface-2);
+	}
+	.theme-preview::after {
+		content: '';
+		position: absolute;
+		top: 0.75rem;
+		right: 0.5rem;
+		width: 38%;
+		height: 0.5625rem;
+		border-radius: 3px;
+		background: var(--teal);
+		box-shadow: -0.625rem 0.875rem var(--surface-2);
+	}
+	.theme-label {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		padding: 0 0.125rem 0.125rem;
+		font-size: 0.875rem;
+		font-weight: 600;
+	}
+	.theme-label input {
+		margin: 0;
+		accent-color: var(--teal);
+		cursor: inherit;
+	}
 	.muted {
 		color: var(--muted);
 		margin: 0;
@@ -206,7 +296,7 @@
 		height: 2.5rem;
 		border-radius: 8px;
 		background: var(--line);
-		color: #000;
+		color: var(--on-accent);
 		font-weight: 900;
 		font-stretch: 80%;
 		font-size: 1.125rem;
