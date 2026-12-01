@@ -522,16 +522,15 @@ func (s *Server) sendMessage(c fiber.Ctx) error {
 	// The file tools can open the chat's files: everything attached and
 	// everything tools saved, newest first.
 	var ws *workspace
-	system := s.Config.SystemPrompt
+	// Models have no clock of their own. Put the request time first, before
+	// the persona and history, so every chat starts with it. UTC keeps it
+	// unambiguous; the API has no per-user timezone.
+	system := "Current date and time (UTC): " + time.Now().UTC().Format("Monday, 2 January 2006 at 15:04") + ".\n\n" + s.Config.SystemPrompt
 	// A rebranded model introduces itself as the backoffice named it, not as
 	// whatever the provider trained it to say.
 	if spec.Identity != "" {
 		system += "\n\n" + spec.Identity
 	}
-	// Models have no clock of their own. Give every reply the request time in
-	// UTC, since the API has no per-user timezone, so it can resolve "today",
-	// "tomorrow" and similar questions.
-	system += "\n\nCurrent date and time (UTC): " + time.Now().UTC().Format("Monday, 2 January 2006 at 15:04") + "."
 	if opensFiles {
 		var ids []uuid.UUID
 		for _, m := range append(history, messageView{messageBody: userMsg}) {

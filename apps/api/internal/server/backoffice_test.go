@@ -189,7 +189,8 @@ func TestBackofficeSingleModelAndRebrand(t *testing.T) {
 		t.Fatalf("chat model = %v, want cheap", chat["model"])
 	}
 	got := e.llm.lastMsgs[0].Content
-	if !strings.HasPrefix(got, "sys\n\nYou are Adytus One.\n\nCurrent date and time (UTC): ") {
+	if !strings.HasPrefix(got, "Current date and time (UTC): ") ||
+		!strings.Contains(got, "\n\nsys\n\nYou are Adytus One.") {
 		t.Fatalf("system prompt = %q", got)
 	}
 
