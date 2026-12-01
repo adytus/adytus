@@ -73,6 +73,8 @@ async def read_page(browser, fetch, url):
 async def main():
     app = authenticated_app(auth := authorization())
     gateway = os.environ.get("BROWSER_EGRESS_URL", "http://browser-egress:8766")
+    host = os.environ.get("BROWSER_WORKER_HOST", "0.0.0.0")
+    port = int(os.environ.get("BROWSER_RENDERER_PORT", "8765"))
     slots = asyncio.Semaphore(2)
     async with (
         aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=9)) as client,
@@ -104,7 +106,7 @@ async def main():
         runner = web.AppRunner(app, access_log=None, handler_cancellation=True)
         await runner.setup()
         try:
-            await web.TCPSite(runner, "0.0.0.0", 8765).start()
+            await web.TCPSite(runner, host, port).start()
             await asyncio.Event().wait()
         finally:
             await runner.cleanup()

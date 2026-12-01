@@ -10,7 +10,9 @@ FROM gateway AS browser
 USER root
 RUN pip install --no-cache-dir camoufox==0.5.9 \
     && python -m playwright install-deps firefox \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /usr/local/lib/python3.12/site-packages/fpgen/data \
+    && chown -R browser:browser /usr/local/lib/python3.12/site-packages/fpgen
 COPY renderer.py ./
 USER browser
 RUN camoufox fetch

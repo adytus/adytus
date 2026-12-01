@@ -124,6 +124,7 @@ async def services():
 
 
 async def main():
+    host = os.environ.get("BROWSER_WORKER_HOST", "0.0.0.0")
     async with services() as apps:
         runners = []
         try:
@@ -131,7 +132,7 @@ async def main():
                 runner = web.AppRunner(app, access_log=None, handler_cancellation=True)
                 await runner.setup()
                 runners.append(runner)
-                await web.TCPSite(runner, "0.0.0.0", port).start()
+                await web.TCPSite(runner, host, port).start()
             await asyncio.Event().wait()
         finally:
             for runner in reversed(runners):
