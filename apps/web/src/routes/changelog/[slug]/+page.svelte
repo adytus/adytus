@@ -116,9 +116,17 @@
 
 <style>
 	.post-page {
+		--black: #0a0a0a;
+		--paper: #b3b3b3;
+		--muted: #858585;
+		--surface: #141414;
+		--surface-2: #1a1a1a;
+		--rule: #262626;
+		--color-foreground: #b3b3b3;
+		--color-muted-foreground: #858585;
 		min-height: 100dvh;
 		background: #0a0a0a;
-		color: #b0b0b0;
+		color: #b3b3b3;
 		padding: 0 clamp(1.25rem, 4.4vw, 4.5rem) 5rem;
 	}
 	.top {
@@ -237,10 +245,17 @@
 	.prose :global(.md) {
 		font-size: 1rem;
 		line-height: 1.72;
-		color: #9e9e9e;
+		color: #b3b3b3;
+	}
+	.prose :global(p),
+	.prose :global(li) {
+		color: #b3b3b3;
+	}
+	.prose :global(li::marker) {
+		color: #6b6b6b;
 	}
 	.prose :global(strong) {
-		color: #cbcbcb;
+		color: #dcdcdc;
 		font-weight: 600;
 	}
 	.prose :global(h3) {
@@ -249,7 +264,7 @@
 		font-size: 0.78rem;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: #7c7c7c;
+		color: #858585;
 	}
 	.prose :global(ul) {
 		margin: 0;
