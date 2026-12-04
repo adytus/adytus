@@ -34,6 +34,7 @@
 		<nav aria-label="Primary">
 			<a href="#workspace">Workspace</a>
 			<a href="#security">Security</a>
+			<a href="/changelog">Changelog</a>
 		</nav>
 		<a class="sign-in" href="/login">Sign in <span aria-hidden="true">↗</span></a>
 		</div>
@@ -44,6 +45,11 @@
 			<HeroEffects />
 			<div class="hero frame">
 				<div class="hero-copy">
+					<a class="release-pill" href="/changelog/v1-5">
+						<span class="pill-tag">DEC 2026</span>
+						<span>See what's new in Adytus 1.5</span>
+						<span class="pill-arrow" aria-hidden="true">→</span>
+					</a>
 					<h1 id="hero-title">
 						<span class="hero-statement">AI can help you work faster.</span>
 						<em class="hero-question">Can it keep your data secure?</em>
@@ -120,6 +126,7 @@
 	<footer class="footer frame">
 		<a class="brand" href="/" aria-label="Adytus home"><Wordmark size={1.35} /></a>
 		<nav aria-label="Footer">
+			<a href="/changelog">Changelog</a>
 			<a href="/whitepaper">Whitepaper</a>
 			<a href="/login">Sign in</a>
 		</nav>
@@ -256,6 +263,47 @@
 			rgba(6, 6, 6, 0.44) 52%,
 			transparent 82%
 		);
+	}
+	.release-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin-bottom: 1.15rem;
+		padding: 0.35rem 0.9rem 0.35rem 0.4rem;
+		border-radius: 999px;
+		border: 1px solid rgba(255, 255, 255, 0.32);
+		background: rgba(8, 8, 8, 0.76);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+		box-shadow: 0 6px 22px rgba(0, 0, 0, 0.48);
+		color: #fff;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		text-decoration: none;
+		transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms ease, background 180ms ease;
+	}
+	.pill-tag {
+		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+		font-size: 0.65rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		padding: 0.18rem 0.5rem;
+		border-radius: 999px;
+		background: #fff;
+		color: #080808;
+	}
+	.pill-arrow {
+		transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.release-pill:hover {
+			transform: translateY(-1px);
+			border-color: #fff;
+			background: rgba(20, 20, 20, 0.92);
+		}
+		.release-pill:hover .pill-arrow {
+			transform: translateX(3px);
+		}
 	}
 	h1,
 	h2 {
