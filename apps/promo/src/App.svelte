@@ -249,7 +249,8 @@
 									style:opacity={tagIn}
 									style:transform={reducedMotion ? undefined : `translateY(${(1 - tagIn) * 105}%)`}
 								>
-									Private frontier AI. Metered to the token.
+									Your confidential data stays private and secure,<br />
+									even while being processed by AI.
 								</p>
 							</div>
 							<div class="close-mask">
@@ -262,9 +263,9 @@
 							</div>
 						</div>
 						<div class="model-credits" style:opacity={creditIn}>
-							3D models on Sketchfab · CC BY 4.0<br />
-							Vault Door · Ray Ferric &nbsp;/&nbsp; Server Rack · Spellkaze &nbsp;/&nbsp; VR Modern Gallery · mvrc.art &nbsp;/&nbsp; MacBook Pro · rtql8d<br />
-							Wooden Table · FlukierJupiter &nbsp;/&nbsp; Monstera · ChubbyPanda &nbsp;/&nbsp; USB Stick · Vaxeon &nbsp;/&nbsp; Tablet folder · Arte Hexe
+							3D models on Sketchfab // CC BY 4.0<br />
+							Vault Door — Ray Ferric &nbsp;/&nbsp; Server Rack — Spellkaze &nbsp;/&nbsp; VR Modern Gallery — mvrc.art &nbsp;/&nbsp; MacBook Pro — rtql8d<br />
+							Wooden Table — FlukierJupiter &nbsp;/&nbsp; Monstera — ChubbyPanda &nbsp;/&nbsp; USB Stick — Vaxeon &nbsp;/&nbsp; Tablet folder — Arte Hexe
 						</div>
 					{/if}
 				</section>

@@ -66,9 +66,11 @@
 			>
 				<div class="stub-top">
 					<span class="field-label">Save your recovery code</span>
+					<span class="field-meta">Post-Quantum XChaCha20</span>
 				</div>
 				<code class="stub-code">ADYT — 7K4M — 9P2Q — X8N1</code>
 			</div>
+			<p class="sso-note" style:opacity={stubIn}>Personal vaults or Company OIDC SSO for organizations.</p>
 		</div>
 	</div>
 
@@ -139,6 +141,17 @@
 	}
 	.field-label {
 		font-size: 16px;
+		font-weight: 600;
+		color: #5b5a57;
+	}
+	.field-meta {
+		font: 600 13px/1 ui-monospace, Consolas, monospace;
+		color: #62615e;
+		letter-spacing: 0.03em;
+	}
+	.sso-note {
+		margin: 2px 0 0;
+		font-size: 15px;
 		font-weight: 600;
 		color: #5b5a57;
 	}

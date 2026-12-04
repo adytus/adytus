@@ -64,7 +64,7 @@
 			style:opacity={bodyIn}
 			style:transform={reducedMotion ? undefined : `translateY(${(1 - bodyIn) * 12}px)`}
 		>
-			Each file is sealed with its own key before it touches storage.
+			Each file is sealed with its own XChaCha20 key before storage — private or shared with your org.
 		</p>
 	</div>
 </div>

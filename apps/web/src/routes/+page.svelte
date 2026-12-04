@@ -65,7 +65,7 @@
 				</div>
 				<div class="hero-art">
 					<HeroCollage />
-					<p class="hero-credit">NEAR AI Hackathon finalist // Zero RSA at rest // Verifiable TEE</p>
+					<p class="hero-credit">NEAR AI Hackathon finalist // Post-Quantum at rest // Verifiable TEE</p>
 				</div>
 			</div>
 		</section>

@@ -3,7 +3,7 @@
 	import Alert from '#lib/components/Alert.svelte';
 	import { easeOutAt, lerp, paperAt, receiptHeight } from './timeline.js';
 	let { t, reducedMotion = false } = $props();
-	const checks = ['Signature valid', 'Signer matches attested TEE key', 'Hashes match'];
+	const checks = ['EIP-191 enclave signature valid', 'TDX report_data nonce matches', 'Exact-byte SHA-256 hashes match'];
 	const paper = $derived(paperAt(t, reducedMotion));
 
 	const printerScale = $derived(reducedMotion ? 1 : lerp(0.985, 1, easeOutAt(t, 0, 1.1)));
@@ -27,7 +27,7 @@
 			>
 				<div class="tip" style:transform={`rotateX(${paper.curl * 4.5}deg)`}></div>
 				<div class="paper-grain" aria-hidden="true"></div>
-				<header><Wordmark size={2} /><span>NEAR AI</span></header>
+				<header><Wordmark size={2} /><span>POWERED BY NEAR AI</span></header>
 				<h2>Inference receipt</h2>
 				<p class="model">DeepSeek V3.1</p>
 				<div class="checks">
@@ -188,8 +188,8 @@
 	.check-row {
 		min-height: 49px;
 		border-bottom: 1px solid #bcb9aa;
-		font-size: 29px;
-		letter-spacing: -0.035em;
+		font-size: 25px;
+		letter-spacing: -0.03em;
 	}
 	.tick {
 		width: 26px;

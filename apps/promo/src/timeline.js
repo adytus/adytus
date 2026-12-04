@@ -122,6 +122,7 @@ export const chatCues = {
 	toolDone: 3.15,
 	reply: 3.55,
 	highlight: 4.18,
+	artifacts: 4.35,
 	receipt: 6.15,
 	baton: 7.55
 };

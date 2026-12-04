@@ -38,10 +38,10 @@ nav button[aria-current] { background: #ddd7ff; color: #251d3a; border-color: #d
 .macbook-model { position: absolute; inset: 0; width: 1280px; height: 720px; }
 .vault-model { position: absolute; inset: 0; width: 100%; height: 100%; }
 .end-accent { position: absolute; inset: 0; overflow: hidden; }
-.close { position: absolute; left: 140px; top: 132px; color: #f1efe4; }
+.close { position: absolute; left: 140px; top: 112px; color: #f1efe4; max-width: 920px; }
 .end-mark { width: max-content; line-height: 0; transform-origin: 0 0; will-change: transform, opacity; }
 .close-mask { overflow: hidden; }
-.close p { margin: 48px 0 22px; font-size: 36px; letter-spacing: -0.04em; color: #d6d3c9; will-change: transform, opacity; }
+.close p { margin: 38px 0 24px; font-size: 35px; line-height: 1.24; letter-spacing: -0.038em; color: #d6d3c9; will-change: transform, opacity; }
 .close strong { display: block; font-size: 66px; line-height: 1.04; letter-spacing: -0.05em; will-change: transform, opacity; }
 .model-credits { position: absolute; bottom: 28px; left: 140px; font: 15px/1.5 Arial, sans-serif; color: #b9b7af; }
 @media (prefers-reduced-motion: reduce) {

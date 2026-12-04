@@ -45,10 +45,10 @@
 			kind: 'spec',
 			tone: 'light',
 			index: '02',
-			kicker: 'ENVELOPE VAULT',
+			kicker: 'SEALED VAULT',
 			title: 'XChaCha20-Poly1305',
-			metric: '0 RSA',
-			detail: 'Per-object 256-bit DEK derived via Argon2id.',
+			metric: 'POST-QUANTUM',
+			detail: 'Per-object 256-bit key derived via Argon2id.',
 			pos: -2
 		},
 		{

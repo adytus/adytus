@@ -6,7 +6,7 @@
 	<title>Security Whitepaper v1.3 — Adytus</title>
 	<meta
 		name="description"
-		content="Adytus 1.3 technical whitepaper: zero-RSA XChaCha20-Poly1305 encryption, post-quantum posture, NEAR AI TEE receipt verification, and confidential computing roadmap."
+		content="Adytus 1.3 technical whitepaper: post-quantum XChaCha20-Poly1305 vault encryption, NEAR AI TEE receipt verification, and confidential computing roadmap."
 	/>
 </svelte:head>
 
@@ -47,8 +47,8 @@
 		</section>
 
 		<section>
-			<h2>2. Key Hierarchy &amp; Zero-RSA Cryptography</h2>
-			<p>Adytus uses <strong>zero RSA</strong> at rest:</p>
+			<h2>2. Key Hierarchy &amp; Post-Quantum Vault Cryptography</h2>
+			<p>Adytus uses <strong>post-quantum symmetric cryptography</strong> at rest:</p>
 			<ol>
 				<li><strong>Password → Argon2id</strong> (<code>t=3, m=64 MiB, p=4</code>, 16-byte random salt) splits into a 32-byte <code>authKey</code> and 32-byte <code>KEK</code>. Only <code>SHA-256(authKey)</code> is stored.</li>
 				<li><strong>Master Key (MK):</strong> Random 32-byte per-user key wrapped with <code>KEK</code> using <strong>XChaCha20-Poly1305</strong> (<code>AAD: user:&lt;uid&gt;:mk</code>).</li>
