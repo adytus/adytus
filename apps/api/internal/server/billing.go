@@ -12,6 +12,27 @@ import (
 // voucherPerMinute limits code attempts per user, so codes can't be guessed.
 const voucherPerMinute = 10
 
+func (s *Server) requireBillingEnabled(c fiber.Ctx) error {
+	if s.Config.BillingDisabled() {
+		return errs.NotFound.New("billing is disabled on this deployment")
+	}
+	return c.Next()
+}
+
+func (s *Server) billingCapabilities(ctx context.Context) fiber.Map {
+	if s.Config.BillingDisabled() {
+		return fiber.Map{"mode": "disabled", "methods": []string{}}
+	}
+	return fiber.Map{
+		"mode":    "prepaid",
+		"methods": s.Payments.EnabledIDs(ctx),
+	}
+}
+
+func (s *Server) billingMethods(c fiber.Ctx) error {
+	return c.JSON(fiber.Map{"methods": s.Payments.Methods(c.Context())})
+}
+
 func (s *Server) balance(c fiber.Ctx) error {
 	b, err := s.Ledger.Balance(c.Context(), mustAuth(c).UserID)
 	if err != nil {
@@ -61,7 +82,7 @@ func (s *Server) cryptoQuote(c fiber.Ctx) error {
 
 // paymentsOn reports whether any way to pay is switched on; vouchers need one.
 func (s *Server) paymentsOn(ctx context.Context) bool {
-	return s.Deposits != nil || s.Near.Enabled(ctx)
+	return !s.Config.BillingDisabled() && len(s.Payments.EnabledIDs(ctx)) > 0
 }
 
 func (s *Server) nearInfo(c fiber.Ctx) error {

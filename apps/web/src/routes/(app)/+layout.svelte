@@ -52,7 +52,7 @@
 	// account first arrives.
 	let offered = false;
 	$effect(() => {
-		if (ready && !offered && app.balance && app.balance.purchased_micros === 0) {
+		if (ready && !offered && !app.billingDisabled && app.balance && app.balance.purchased_micros === 0) {
 			offered = true;
 			app.openTopUp();
 		}
@@ -105,7 +105,7 @@
 	const sections = $derived([
 		{ href: '/files', label: 'Files', line: 'var(--line-yellow)' },
 		{ href: '/settings', label: 'Settings', line: 'var(--line-green)' },
-		{ href: '/account', label: 'Account and credit', line: 'var(--line-red)' },
+		{ href: '/account', label: app.billingDisabled ? 'Account' : 'Account and credit', line: 'var(--line-red)' },
 		...(app.can('backoffice') ? [{ href: '/backoffice', label: 'Backoffice', line: 'var(--line-purple)' }] : [])
 	]);
 </script>
@@ -162,7 +162,9 @@
 				{/each}
 			</ul>
 
-			<FareCard balance={app.balance} />
+			{#if !app.billingDisabled}
+				<FareCard balance={app.balance} />
+			{/if}
 
 			<div class="me">
 				<span title={app.user?.email}>{app.user?.email}</span>
@@ -183,7 +185,9 @@
 			{@render children()}
 		</main>
 	</div>
-	<TopUpDialog />
+	{#if !app.billingDisabled}
+		<TopUpDialog />
+	{/if}
 {/if}
 
 <style>

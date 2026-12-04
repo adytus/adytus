@@ -250,7 +250,10 @@ export const api = {
 
 	// privileges lists what the user may open beyond their own data, e.g.
 	// 'backoffice'. The API enforces each one; this only decides what to show.
-	me: () => get<{ user: User; privileges: string[] }>('/api/me'),
+	me: () =>
+		get<{ user: User; privileges: string[]; billing?: { mode: 'prepaid' | 'disabled'; methods: string[] } }>(
+			'/api/me'
+		),
 	signup: (email: string, password: string) =>
 		call<{ user: User; recovery_code: string }>('POST', '/api/auth/signup', { email, password }),
 	login: (email: string, password: string) =>
@@ -350,7 +353,7 @@ export type StreamHandlers = {
 	delta?: (d: { text: string }) => void;
 	reasoning?: (d: { text: string }) => void;
 	tool?: (d: ToolStep) => void;
-	done?: (d: { message: Message; user_message: Message; balance: Balance }) => void;
+	done?: (d: { message: Message; user_message: Message; balance: Balance | null }) => void;
 	error?: (d: { error: string; message: string }) => void;
 };
 

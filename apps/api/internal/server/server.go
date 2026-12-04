@@ -3,6 +3,10 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -10,12 +14,14 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/gofiber/fiber/v3/middleware/recover"
+	"github.com/gofiber/fiber/v3/middleware/static"
 
 	"github.com/reaganiwadha/adytus/apps/api/internal/billing"
 	"github.com/reaganiwadha/adytus/apps/api/internal/blob"
 	"github.com/reaganiwadha/adytus/apps/api/internal/config"
 	"github.com/reaganiwadha/adytus/apps/api/internal/errs"
 	"github.com/reaganiwadha/adytus/apps/api/internal/llm"
+	"github.com/reaganiwadha/adytus/apps/api/internal/meter"
 	"github.com/reaganiwadha/adytus/apps/api/internal/session"
 	"github.com/reaganiwadha/adytus/apps/api/internal/store"
 	"github.com/reaganiwadha/adytus/apps/api/internal/tools"
@@ -33,6 +39,7 @@ type Deps struct {
 	// discount top-ups on either chain. New fills both in from Store when unset.
 	Near     *billing.Near
 	Vouchers *billing.Vouchers
+	Payments *billing.PaymentRegistry
 	// Signatures fetches signed receipts for a provider's completions;
 	// nil uses NEAR AI's API. Tests swap in a fake.
 	Signatures func(llm.Provider) SignatureSource
@@ -79,6 +86,14 @@ func New(d Deps) *Server {
 		if d.Vouchers == nil {
 			d.Vouchers = &billing.Vouchers{DB: d.Store.DB}
 		}
+		if d.Payments == nil {
+			d.Payments = billing.NewPaymentRegistry(d.Store.DB, d.Ledger, d.Vouchers)
+			d.Payments.Register(billing.BaseAdapter{Deposits: d.Deposits})
+			d.Payments.Register(billing.NearAdapter{Near: d.Near})
+		}
+	}
+	if d.Payments == nil {
+		d.Payments = billing.NewPaymentRegistry(nil, d.Ledger, d.Vouchers)
 	}
 	s := &Server{
 		Deps: d,
@@ -127,13 +142,15 @@ func (s *Server) routes() {
 	me.Get("/me", s.me)
 	me.Post("/auth/password", s.changePassword)
 
-	me.Get("/billing/balance", s.balance)
-	me.Get("/billing/ledger", s.ledgerHistory)
-	me.Get("/billing/crypto", s.cryptoInfo)
-	me.Post("/billing/crypto/quote", s.cryptoQuote)
-	me.Get("/billing/near", s.nearInfo)
-	me.Post("/billing/near/quote", s.nearQuote)
-	me.Post("/billing/voucher", limiter.New(limiter.Config{
+	bill := me.Group("/billing", s.requireBillingEnabled)
+	bill.Get("/methods", s.billingMethods)
+	bill.Get("/balance", s.balance)
+	bill.Get("/ledger", s.ledgerHistory)
+	bill.Get("/crypto", s.cryptoInfo)
+	bill.Post("/crypto/quote", s.cryptoQuote)
+	bill.Get("/near", s.nearInfo)
+	bill.Post("/near/quote", s.nearQuote)
+	bill.Post("/voucher", limiter.New(limiter.Config{
 		Max:          voucherPerMinute,
 		Expiration:   time.Minute,
 		KeyGenerator: func(c fiber.Ctx) string { return mustAuth(c).UserID.String() },
@@ -141,7 +158,7 @@ func (s *Server) routes() {
 			return errs.RateLimited.New("too many tries; wait a minute")
 		},
 	}), s.claimVoucher)
-	me.Delete("/billing/voucher", s.removeVoucher)
+	bill.Delete("/voucher", s.removeVoucher)
 
 	me.Get("/chats", s.listChats)
 	me.Post("/chats", s.createChat)
@@ -173,6 +190,55 @@ func (s *Server) routes() {
 	me.Put("/files/:id/offline", s.setFileOffline)
 
 	s.backofficeRoutes(me)
+	s.mountWebUI()
+}
+
+func (s *Server) meterLedger() meter.Ledger {
+	if s.Config.BillingDisabled() {
+		return meter.NoopLedger{}
+	}
+	return s.Ledger
+}
+
+// mountWebUI serves the static SvelteKit bundle from WEB_DIR on the same
+// origin as /api for self-hosted Docker Compose deployments.
+func (s *Server) mountWebUI() {
+	dir := strings.TrimSpace(s.Config.WebDir)
+	if dir == "" {
+		return
+	}
+	st, err := os.Stat(dir)
+	if err != nil || !st.IsDir() {
+		slog.Warn("WEB_DIR is not a directory; static web UI disabled", "dir", dir)
+		return
+	}
+	fallback := filepath.Join(dir, "200.html")
+	if _, err := os.Stat(fallback); err != nil {
+		fallback = filepath.Join(dir, "index.html")
+	}
+	s.App.Get("/*", static.New(dir, static.Config{
+		IndexNames: []string{"index.html"},
+		Next: func(c fiber.Ctx) bool {
+			p := c.Path()
+			return p == "/api" || strings.HasPrefix(p, "/api/") || p == "/healthz"
+		},
+	}))
+	s.App.Get("/*", func(c fiber.Ctx) error {
+		p := c.Path()
+		if p == "/api" || strings.HasPrefix(p, "/api/") || p == "/healthz" {
+			return fiber.ErrNotFound
+		}
+		// Serve prerendered clean-URL HTML pages (e.g. /whitepaper -> whitepaper.html)
+		// before falling back to the SPA shell.
+		clean := strings.Trim(p, "/")
+		if clean != "" && !strings.Contains(clean, "..") {
+			candidate := filepath.Join(dir, clean+".html")
+			if fi, err := os.Stat(candidate); err == nil && !fi.IsDir() {
+				return c.SendFile(candidate)
+			}
+		}
+		return c.SendFile(fallback)
+	})
 }
 
 func (s *Server) health(c fiber.Ctx) error {

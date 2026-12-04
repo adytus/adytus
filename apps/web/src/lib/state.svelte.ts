@@ -27,6 +27,13 @@ class AppState {
 	dismissedReleaseID = $state('');
 	// Non-fatal workspace load error after /api/me succeeded.
 	workspaceError = $state('');
+	// Billing mode from /api/me: 'prepaid' (default) or 'disabled' (local self-host).
+	billingMode = $state<'prepaid' | 'disabled'>('prepaid');
+	billingMethods = $state<string[]>([]);
+
+	get billingDisabled() {
+		return this.billingMode === 'disabled';
+	}
 
 	can(privilege: string) {
 		return this.privileges.includes(privilege);
@@ -40,22 +47,24 @@ class AppState {
 		this.workspaceError = '';
 		// Resolve session first so unauthenticated visits route cleanly to
 		// /login without firing parallel protected calls that abort each other.
-		const { user, privileges } = await api.me();
+		const { user, privileges, billing } = await api.me();
 		this.user = user;
 		this.privileges = privileges;
+		this.billingMode = billing?.mode ?? 'prepaid';
+		this.billingMethods = billing?.methods ?? [];
 		await this.loadWorkspace();
 	}
 
 	async loadWorkspace() {
 		this.workspaceError = '';
 		try {
-			const [{ balance }, { chats }, models, settings] = await Promise.all([
-				api.balance(),
+			const [balRes, { chats }, models, settings] = await Promise.all([
+				this.billingDisabled ? Promise.resolve(null) : api.balance(),
 				api.chats(),
 				api.models(),
 				api.settings().catch(() => null)
 			]);
-			this.balance = balance;
+			this.balance = balRes?.balance ?? null;
 			this.chats = newestFirst(chats);
 			this.models = models.models;
 			this.defaultModel = models.default;
@@ -74,7 +83,7 @@ class AppState {
 	}
 
 	openTopUp() {
-		this.topUp = true;
+		if (!this.billingDisabled) this.topUp = true;
 	}
 
 	closeTopUp() {
@@ -82,6 +91,7 @@ class AppState {
 	}
 
 	async refreshBalance() {
+		if (this.billingDisabled) return;
 		this.balance = (await api.balance()).balance;
 	}
 

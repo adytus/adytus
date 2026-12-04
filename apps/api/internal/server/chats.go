@@ -577,7 +577,7 @@ func (s *Server) sendMessage(c fiber.Ctx) error {
 	// definitions and a full-length reply) now, so a lack of credit is a
 	// plain 402.
 	chatModel := snap.ChatModel(spec)
-	mm := meter.New(chatModel, s.Ledger, a.UserID, spec)
+	mm := meter.New(chatModel, s.meterLedger(), a.UserID, spec)
 	if len(toolIDs) > 0 {
 		infos, err := s.Tools.ToolInfos(ctx, toolIDs)
 		if err != nil {
@@ -747,7 +747,10 @@ func (s *Server) sendMessage(c fiber.Ctx) error {
 				go s.recordReceipts(prepared.replyObj.ID, userID, p, calls.Calls())
 			}
 		}
-		balance, _ := s.Ledger.Balance(ctx, userID)
+		var balance any
+		if !s.Config.BillingDisabled() {
+			balance, _ = s.Ledger.Balance(ctx, userID)
+		}
 		_ = send("done", fiber.Map{
 			"message":      messageView{prepared.replyObj.ID, viewReply, prepared.replyObj.CreatedAt},
 			"user_message": messageView{prepared.userObj.ID, userMsg, prepared.userObj.CreatedAt},
@@ -936,7 +939,7 @@ func (s *Server) generateTitle(ctx context.Context, chatModel model.ToolCallingC
 	if r := []rune(content); len(r) > 2000 {
 		content = string(r[:2000])
 	}
-	mm := meter.New(chatModel, s.Ledger, userID, spec)
+	mm := meter.New(chatModel, s.meterLedger(), userID, spec)
 	out, err := mm.Generate(ctx, []*schema.Message{
 		schema.SystemMessage("You name chats. Reply with a title of 2 to 6 words for a chat that opens with the user's message below, in the message's language. Reply with the title only: no quotes, no markdown, no final period."),
 		schema.UserMessage(content),

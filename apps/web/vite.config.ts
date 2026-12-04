@@ -1,7 +1,11 @@
-import adapter from '@sveltejs/adapter-vercel';
+import adapterStatic from '@sveltejs/adapter-static';
+import adapterVercel from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
+
+const isStatic =
+	(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.ADAPTER === 'static';
 
 export default defineConfig({
 	plugins: [
@@ -13,9 +17,11 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			// Deployed on Vercel. The client-rendered shell is served statically and
-			// /api is rewritten to the backend in vercel.json.
-			adapter: adapter({ runtime: 'nodejs24.x' })
+			// Default to Vercel for hosted production; ADAPTER=static produces a
+			// self-contained bundle (with 200.html SPA fallback) served by Go WEB_DIR.
+			adapter: isStatic
+				? adapterStatic({ pages: 'build', assets: 'build', fallback: '200.html' })
+				: adapterVercel({ runtime: 'nodejs24.x' })
 		})
 	],
 	server: {

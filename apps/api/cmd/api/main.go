@@ -59,9 +59,12 @@ func run() error {
 	go sessions.Run(ctx, time.Minute)
 
 	ledger := &billing.Ledger{DB: pool, DailyCapMicros: cfg.DailyCapMicros, HoldTTL: cfg.HoldTTL}
-	deposits, err := buildDeposits(ctx, cfg, pool, ledger)
-	if err != nil {
-		return err
+	var deposits *billing.Deposits
+	if !cfg.BillingDisabled() {
+		deposits, err = buildDeposits(ctx, cfg, pool, ledger)
+		if err != nil {
+			return err
+		}
 	}
 
 	srv := server.New(server.Deps{
@@ -86,11 +89,13 @@ func run() error {
 	}
 	catalog := srv.LLM.Current().Catalog
 
-	if deposits != nil {
-		go deposits.Run(ctx)
+	if !cfg.BillingDisabled() {
+		if deposits != nil {
+			go deposits.Run(ctx)
+		}
+		// NEAR payments are switched on in the backoffice; the watcher idles until then.
+		go srv.Near.Run(ctx)
 	}
-	// NEAR payments are switched on in the backoffice; the watcher idles until then.
-	go srv.Near.Run(ctx)
 
 	go func() {
 		<-ctx.Done()

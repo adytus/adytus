@@ -28,7 +28,9 @@ type Config struct {
 	ModelsFile   string `env:"MODELS_FILE" envDefault:"models.ollama.json"`
 	SystemPrompt string `env:"SYSTEM_PROMPT" envDefault:"You are Adytus, a concise and helpful assistant."`
 
-	// Budgeting. Money is in micro-USD.
+	// Budgeting. Money is in micro-USD. BillingMode is "prepaid" (default)
+	// or "disabled" (self-hosted local mode without credit gating or payments).
+	BillingMode    string        `env:"BILLING_MODE" envDefault:"prepaid"`
 	DailyCapMicros int64         `env:"DAILY_CAP_MICROS" envDefault:"2000000"`
 	HoldTTL        time.Duration `env:"HOLD_TTL" envDefault:"10m"`
 	ChatPerMinute  int           `env:"CHAT_PER_MINUTE" envDefault:"20"`
@@ -78,11 +80,17 @@ type Config struct {
 	CryptoFullScan    time.Duration `env:"CRYPTO_FULL_SCAN" envDefault:"5m"`
 
 	// BackofficeDir holds the built backoffice UI (apps/backoffice/dist),
-	// served to admins only.
+	// served to admins only. WebDir optionally holds the static web bundle
+	// (built with ADAPTER=static) for single-origin self-hosted deployments.
 	BackofficeDir string `env:"BACKOFFICE_DIR" envDefault:"../backoffice/dist"`
+	WebDir        string `env:"WEB_DIR"`
 
 	// KDF is not configurable from the environment; tests lower it.
 	KDF crypto.KDFParams `env:"-"`
+}
+
+func (c *Config) BillingDisabled() bool {
+	return c.BillingMode == "disabled"
 }
 
 func Load() (*Config, error) {
@@ -103,7 +111,12 @@ func Load() (*Config, error) {
 	default:
 		return nil, fmt.Errorf("LLM_PROVIDER must be openrouter, ollama or nearai, got %q", c.LLMProvider)
 	}
-	if c.BaseXPub != "" {
+	switch c.BillingMode {
+	case "prepaid", "disabled":
+	default:
+		return nil, fmt.Errorf("BILLING_MODE must be prepaid or disabled, got %q", c.BillingMode)
+	}
+	if !c.BillingDisabled() && c.BaseXPub != "" {
 		if c.BaseRPCURL == "" {
 			return nil, fmt.Errorf("BASE_RPC_URL is required when BASE_XPUB is set")
 		}

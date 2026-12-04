@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: adytus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run install.sh first}
+      POSTGRES_DB: adytus
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adytus -d adytus"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  s3:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: server -dir=/data -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - s3data:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+    networks:
+      - internal
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["bundled-ollama"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_CONTEXT_LENGTH: "16384"
+      OLLAMA_MAX_LOADED_MODELS: "2"
+    volumes:
+      - ollamadata:/root/.ollama
+    networks:
+      - internal
+
+  adytus:
+    build:
+      context: ../..
+      dockerfile: deploy/selfhost/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      s3:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${ADYTUS_PORT:-8080}:8080"
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: "postgres://adytus:${POSTGRES_PASSWORD}@postgres:5432/adytus?sslmode=disable"
+      SERVER_KEY: "${SERVER_KEY:?run install.sh first}"
+      S3_ENDPOINT: "http://s3:9000"
+      S3_BUCKET: "adytus"
+      S3_ACCESS_KEY: "adytus"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:?run install.sh first}"
+      BILLING_MODE: "${BILLING_MODE:-disabled}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-ollama}"
+      LLM_BASE_URL: "${OLLAMA_BASE_URL:-http://ollama:11434/v1}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      MODELS_FILE: "${MODELS_FILE:-/app/models.ollama.json}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  pgdata:
+  s3data:
+  ollamadata:

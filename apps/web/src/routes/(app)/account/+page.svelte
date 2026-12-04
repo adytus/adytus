@@ -14,6 +14,7 @@
 
 	// Reloads when the balance changes, so a payment shows up in the history.
 	$effect(() => {
+		if (app.billingDisabled) return;
 		void app.balance?.credit_micros;
 		loadLedger();
 	});
@@ -49,6 +50,15 @@
 		<p class="muted">Signed in as {app.user?.email}</p>
 	</header>
 
+	{#if app.billingDisabled}
+		<section aria-labelledby="billing-off-h">
+			<h2 id="billing-off-h">Billing</h2>
+			<p class="muted">
+				Billing and credit limits are disabled on this self-hosted deployment. Model output limits and token
+				counts remain active.
+			</p>
+		</section>
+	{:else}
 	<section aria-labelledby="usage-h">
 		<div class="head">
 			<h2 id="usage-h">Tokens</h2>
@@ -114,6 +124,7 @@
 			</div>
 		{/if}
 	</section>
+	{/if}
 
 	<section aria-labelledby="pw-h">
 		<h2 id="pw-h">Change password</h2>

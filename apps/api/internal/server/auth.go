@@ -215,7 +215,11 @@ func (s *Server) me(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"user": viewUser(u), "privileges": privs})
+	return c.JSON(fiber.Map{
+		"user":       viewUser(u),
+		"privileges": privs,
+		"billing":    s.billingCapabilities(c.Context()),
+	})
 }
 
 // changePassword re-wraps the master key; no object needs re-encrypting.
