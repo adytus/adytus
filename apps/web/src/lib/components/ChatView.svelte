@@ -12,6 +12,7 @@
 		type InferenceReceipt,
 		type FileItem,
 		type Message,
+		type SavedFile,
 		type ToolStep
 	} from '../api.ts';
 	import { app, handoff } from '../state.svelte.ts';
@@ -61,7 +62,99 @@
 	// Signature checks for private-inference replies, by message ID. They're
 	// recorded a moment after a reply is saved, so a fresh reply is re-asked.
 	let receipts = $state<Record<string, InferenceReceipt[]>>({});
+	let pendingReceipts = $state<Record<string, boolean>>({});
 	let receiptTimers: ReturnType<typeof setTimeout>[] = [];
+	let filesDrawerOpen = $state(false);
+
+	function stepFiles(steps?: ToolStep[]): SavedFile[] {
+		if (!steps?.length) return [];
+		const seen = new Set<string>();
+		const out: SavedFile[] = [];
+		for (const s of steps) {
+			for (const f of s.files ?? []) {
+				if (!seen.has(f.id)) {
+					seen.add(f.id);
+					out.push(f);
+				}
+			}
+		}
+		return out;
+	}
+
+	const liveFiles = $derived(stepFiles(liveSteps));
+
+	type ChatFileEntry = {
+		id: string;
+		name: string;
+		image?: boolean;
+		size?: number;
+		source: 'uploaded' | 'generated';
+		messageID: string;
+	};
+
+	const allChatFiles = $derived.by(() => {
+		const seen = new Set<string>();
+		const out: ChatFileEntry[] = [];
+		for (const m of messages) {
+			for (const a of m.attachments ?? []) {
+				if (!seen.has(a.id)) {
+					seen.add(a.id);
+					out.push({ id: a.id, name: a.name, image: a.image, source: 'uploaded', messageID: m.id });
+				}
+			}
+			for (const f of stepFiles(m.steps)) {
+				if (!seen.has(f.id)) {
+					seen.add(f.id);
+					out.push({ id: f.id, name: f.name, image: f.image, size: f.size, source: 'generated', messageID: m.id });
+				}
+			}
+		}
+		return out;
+	});
+
+	function exportMarkdown() {
+		if (!chat) return;
+		const title = chat.title?.trim() || 'Untitled chat';
+		const lines: string[] = [
+			`# ${title}`,
+			'',
+			`- **Chat ID:** \`${chat.id}\``,
+			`- **Model:** \`${chat.model}\``,
+			`- **Exported:** ${new Date().toISOString()}`,
+			'',
+			'---',
+			''
+		];
+		for (const m of messages) {
+			const who = m.role === 'assistant' ? `Assistant${m.model ? ` (${m.model})` : ''}` : 'User';
+			lines.push(`## ${who} — ${new Date(m.created_at).toISOString()}`, '');
+			if (m.attachments?.length) {
+				lines.push('**Attachments:**');
+				for (const a of m.attachments) lines.push(`- ${a.name}`);
+				lines.push('');
+			}
+			if (m.content.trim()) lines.push(m.content, '');
+			const outs = stepFiles(m.steps);
+			if (outs.length) {
+				lines.push('**Generated files:**');
+				for (const f of outs) lines.push(`- ${f.name} (${bytes(f.size)})`);
+				lines.push('');
+			}
+			lines.push('---', '');
+		}
+		const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'adytus-chat'}.md`;
+		a.click();
+		URL.revokeObjectURL(url);
+	}
+
+	function jumpToMessage(id: string) {
+		filesDrawerOpen = false;
+		document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+	}
 
 	async function loadReceipts(id: string) {
 		try {
@@ -70,19 +163,26 @@
 			const by: Record<string, InferenceReceipt[]> = {};
 			for (const x of r.receipts) (by[x.message_id] ??= []).push(x);
 			receipts = by;
+			for (const mid of Object.keys(by)) delete pendingReceipts[mid];
 		} catch {
 			// Receipts are extra; the chat reads fine without them.
 		}
 	}
 
 	function watchReceipts(id: string, messageID: string) {
-		for (const delay of [1500, 4000, 10000, 20000]) {
+		pendingReceipts[messageID] = true;
+		const delays = [1500, 4000, 10000, 20000];
+		delays.forEach((delay, idx) => {
 			receiptTimers.push(
 				setTimeout(() => {
-					if (id === chatID && !receipts[messageID]) loadReceipts(id);
+					if (id === chatID && !receipts[messageID]) {
+						void loadReceipts(id).finally(() => {
+							if (idx === delays.length - 1) delete pendingReceipts[messageID];
+						});
+					}
 				}, delay)
 			);
-		}
+		});
 	}
 
 	function receiptSummary(rs: InferenceReceipt[]) {
@@ -92,14 +192,14 @@
 		if (rs.every((r) => r.status === 'verified')) {
 			return {
 				tone: 'ok',
-				text: 'Verified in TEE',
-				title: `NEAR AI's enclave key ${signer} signed ${calls}, and the signed hashes match the exact request and response bytes.`,
+				text: 'Receipt verified',
+				title: `NEAR AI's reported enclave key ${signer} signed ${calls}, and the signed hashes match the exact request and response bytes.`,
 				short
 			};
 		}
 		const bad = rs.find((r) => r.status === 'mismatch');
-		if (bad) return { tone: 'bad', text: 'Signature didn’t match', title: bad.detail, short };
-		return { tone: 'none', text: 'Not signed', title: rs.find((r) => r.detail)?.detail ?? '', short: '' };
+		if (bad) return { tone: 'bad', text: 'Receipt mismatch', title: bad.detail, short };
+		return { tone: 'none', text: 'Receipt unavailable', title: rs.find((r) => r.detail)?.detail ?? '', short: '' };
 	}
 	const maxHold = $derived(model ? model.max_output_tokens * (model.completion_usd_per_mtok ?? 0) : 0);
 
@@ -479,11 +579,46 @@
 					onchange={changeModel}
 				/>
 			{/if}
+			{#if model?.provider_badge === 'nearai'}
+				<span class="provider-pill near">Powered by NEAR AI</span>
+			{:else if model?.provider_badge === 'local'}
+				<span class="provider-pill local">Local Ollama</span>
+			{/if}
+			{#if allChatFiles.length > 0}
+				<button type="button" class="quiet" aria-expanded={filesDrawerOpen} onclick={() => (filesDrawerOpen = !filesDrawerOpen)}>
+					Files ({allChatFiles.length})
+				</button>
+			{/if}
+			{#if chat && messages.length > 0}
+				<button type="button" class="quiet" onclick={exportMarkdown}>Export .md</button>
+				<a class="quiet export-link" href={api.chatExportURL(chat.id)} download>Export .zip</a>
+			{/if}
 			{#if chat}
 				<button class="quiet danger" onclick={remove}>Delete chat</button>
 			{/if}
 		</div>
 	</header>
+
+	{#if filesDrawerOpen && allChatFiles.length > 0}
+		<section class="files-drawer" aria-label="Chat files">
+			<div class="column files-drawer-inner">
+				<div class="files-drawer-head">
+					<strong>Chat files ({allChatFiles.length})</strong>
+					<button type="button" class="quiet" onclick={() => (filesDrawerOpen = false)}>Close</button>
+				</div>
+				<ul class="files-drawer-list">
+					{#each allChatFiles as f (f.id)}
+						<li>
+							<span class="tag">{f.source === 'generated' ? 'Generated' : 'Uploaded'}</span>
+							<a class="fname" href={api.fileURL(f.id)} download={f.name}>{f.name}</a>
+							{#if f.size != null}<span class="fsize">{bytes(f.size)}</span>{/if}
+							<button type="button" class="jump" onclick={() => jumpToMessage(f.messageID)}>Jump</button>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		</section>
+	{/if}
 
 	<div class="scroll" bind:this={scroller}>
 		<div class="column">
@@ -527,7 +662,7 @@
 
 			{#each messages as m, i (m.id)}
 				{#if m.role === 'user'}
-					<article class="ticket q">
+					<article id="msg-{m.id}" class="ticket q">
 						<p class="text">{m.content}</p>
 						{#if m.attachments?.some((a) => a.image)}
 							<ul class="shots">
@@ -563,21 +698,51 @@
 						{/if}
 					</article>
 				{:else}
-					<article class="a">
+					{@const outs = stepFiles(m.steps)}
+					<article id="msg-{m.id}" class="a">
 						{#if m.steps?.length}
 							<ToolSteps
 								steps={m.steps}
 								color={lineColor(m.model)}
 								coding={isCodingQuery(question(i))}
+								showFiles={false}
 								onview={(id) => view(chatImages, id)}
 							/>
 						{/if}
 						<Markdown text={m.content} />
+						{#if outs.length}
+							<div class="outputs" aria-label="Generated downloads">
+								<p class="outputs-label">Downloads</p>
+								<ul class="outputs-list">
+									{#each outs as f (f.id)}
+										<li class="output-card">
+											{#if f.image && !noThumb[f.id]}
+												<button
+													type="button"
+													class="output-thumb"
+													onclick={() => view(chatImages, f.id)}
+													aria-label="Preview {f.name}"
+												>
+													<img src={api.thumbURL(f.id)} alt="" loading="lazy" onerror={() => (noThumb[f.id] = true)} />
+												</button>
+											{/if}
+											<a class="output-link" href={api.fileURL(f.id)} download={f.name}>
+												<span class="output-name">{f.name}</span>
+												<span class="output-meta">{bytes(f.size)} · Download</span>
+											</a>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
 						<p class="receipt">
 							<span class="who">
 								<ModelIcon icon={app.model(m.model ?? '')?.icon} size={1} />
 								{app.model(m.model ?? '')?.name ?? m.model}
 							</span>
+							{#if app.model(m.model ?? '')?.provider_badge === 'nearai'}
+								<span class="provider-inline">NEAR AI</span>
+							{/if}
 							{#if m.usage}
 								<span>{m.usage.prompt_tokens.toLocaleString()} in</span>
 								<span>{m.usage.completion_tokens.toLocaleString()} out</span>
@@ -591,9 +756,9 @@
 								<span class="signed {r.tone}" title={r.title}>
 									{r.tone === 'ok' ? '✓' : r.tone === 'bad' ? '✕' : '·'} {r.text}{#if r.short}&nbsp;<code>{r.short}</code>{/if}
 								</span>
-								{#if r.tone === 'ok'}
-									<a class="proof" href="/verify/{m.id}" target="_blank" rel="noopener">🔗 Proof</a>
-								{/if}
+								<a class="proof" href="/verify/{m.id}" target="_blank" rel="noopener">🔗 Proof</a>
+							{:else if pendingReceipts[m.id]}
+								<span class="signed none">· Checking receipt…</span>
 							{/if}
 						</p>
 					</article>
@@ -603,7 +768,13 @@
 			{#if streaming}
 				<article class="a live" aria-live="polite">
 					{#if liveSteps.length}
-						<ToolSteps steps={liveSteps} color={lineColor(modelID)} coding={isCodingQuery(question(messages.length))} />
+						<ToolSteps
+							steps={liveSteps}
+							color={lineColor(modelID)}
+							coding={isCodingQuery(question(messages.length))}
+							showFiles={false}
+							onview={(id) => view(chatImages, id)}
+						/>
 					{/if}
 					{#if liveThinking && !liveText}
 						<details class="thinking">
@@ -612,6 +783,31 @@
 						</details>
 					{/if}
 					{#if liveText}<Markdown text={liveText} live />{:else}<p class="text"><span class="caret"></span></p>{/if}
+					{#if liveFiles.length}
+						<div class="outputs" aria-label="Generated downloads">
+							<p class="outputs-label">Downloads</p>
+							<ul class="outputs-list">
+								{#each liveFiles as f (f.id)}
+									<li class="output-card">
+										{#if f.image && !noThumb[f.id]}
+											<button
+												type="button"
+												class="output-thumb"
+												onclick={() => view(chatImages, f.id)}
+												aria-label="Preview {f.name}"
+											>
+												<img src={api.thumbURL(f.id)} alt="" loading="lazy" onerror={() => (noThumb[f.id] = true)} />
+											</button>
+										{/if}
+										<a class="output-link" href={api.fileURL(f.id)} download={f.name}>
+											<span class="output-name">{f.name}</span>
+											<span class="output-meta">{bytes(f.size)} · Download</span>
+										</a>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
 					<p class="receipt">
 						{#if app.can('backoffice') && holdMicros}<span>Holding up to {usd(holdMicros)}</span>{:else}<span>Reserving fare…</span>{/if}
 					</p>
@@ -1223,6 +1419,168 @@
 		font-size: 0.875rem;
 	}
 	.note {
+		color: var(--muted);
+	}
+	.provider-pill {
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.02em;
+		padding: 0.2rem 0.55rem;
+		border-radius: 999px;
+		border: 1px solid var(--rule);
+		color: var(--paper);
+		background: var(--surface);
+		white-space: nowrap;
+	}
+	.provider-pill.near {
+		border-color: var(--line-green);
+	}
+	.provider-inline {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		padding: 0.0625rem 0.375rem;
+		border-radius: 4px;
+		border: 1px solid var(--rule);
+		color: var(--text-soft);
+	}
+	.export-link {
+		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+	}
+	.files-drawer {
+		border-bottom: 1px solid var(--rule);
+		background: var(--surface);
+		padding: 0.75rem 1.5rem;
+	}
+	.files-drawer-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 0.5rem;
+		font-size: 0.875rem;
+	}
+	.files-drawer-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.375rem;
+		max-height: 12rem;
+		overflow-y: auto;
+	}
+	.files-drawer-list li {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.8125rem;
+	}
+	.files-drawer-list .tag {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		padding: 0.1rem 0.375rem;
+		border-radius: 4px;
+		background: var(--surface-2);
+		color: var(--muted);
+		flex: none;
+	}
+	.files-drawer-list .fname {
+		color: var(--paper);
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		min-width: 0;
+		flex: 1;
+	}
+	.files-drawer-list .fsize {
+		color: var(--muted);
+		flex: none;
+	}
+	.files-drawer-list .jump {
+		font: inherit;
+		font-size: 0.75rem;
+		background: none;
+		border: 1px solid var(--rule);
+		border-radius: 4px;
+		color: var(--muted);
+		padding: 0.125rem 0.45rem;
+		cursor: pointer;
+	}
+	.files-drawer-list .jump:hover {
+		color: var(--paper);
+		border-color: var(--stock-dim);
+	}
+	.outputs {
+		margin-top: 0.875rem;
+		padding: 0.75rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--surface);
+	}
+	.outputs-label {
+		margin: 0 0 0.5rem;
+		font-size: 0.75rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--muted);
+	}
+	.outputs-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.625rem;
+	}
+	.output-card {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		padding: 0.4rem 0.625rem;
+		border-radius: 6px;
+		border: 1px solid var(--rule);
+		background: var(--black);
+		max-width: 100%;
+	}
+	.output-thumb {
+		padding: 0;
+		border: 0;
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--deep);
+		cursor: zoom-in;
+		flex: none;
+	}
+	.output-thumb img {
+		display: block;
+		width: 3.5rem;
+		height: 2.75rem;
+		object-fit: cover;
+	}
+	.output-link {
+		display: grid;
+		gap: 0.125rem;
+		text-decoration: none;
+		color: var(--paper);
+		min-width: 0;
+	}
+	.output-link:hover .output-name {
+		text-decoration: underline;
+	}
+	.output-name {
+		font-size: 0.875rem;
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.output-meta {
+		font-size: 0.75rem;
 		color: var(--muted);
 	}
 	@media (max-width: 820px) {

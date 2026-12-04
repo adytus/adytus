@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { api, ApiError, type Tool } from '#lib/api.ts';
+	import { api, ApiError, type SecurityStatus, type Tool } from '#lib/api.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import { appearance, themes, type Theme } from '#lib/theme.svelte.ts';
+	import { RELEASE_NOTES } from '#lib/release.ts';
 	import Alert from '#lib/components/Alert.svelte';
 	import ModelIcon from '#lib/components/ModelIcon.svelte';
 
@@ -10,6 +11,8 @@
 	let error = $state('');
 	let saving = $state('');
 	let autoTitle = $state(true);
+	let security = $state<SecurityStatus | null>(null);
+	let securityError = $state('');
 
 	$effect(() => {
 		api.settings().then(
@@ -19,6 +22,10 @@
 				loaded = true;
 			},
 			(err) => (error = err instanceof ApiError ? err.message : 'Settings could not be loaded.')
+		);
+		api.securityStatus().then(
+			(s) => (security = s),
+			(err) => (securityError = err instanceof ApiError ? err.message : 'Encryption status unavailable.')
 		);
 	});
 
@@ -70,6 +77,56 @@
 	{#if error}
 		<Alert title="Settings not saved" ondismiss={() => (error = '')}><p>{error}</p></Alert>
 	{/if}
+
+	<section aria-labelledby="encryption-h">
+		<div class="sec-head">
+			<h2 id="encryption-h">Encryption status</h2>
+			<a class="wp-link" href="/whitepaper">Technical whitepaper →</a>
+		</div>
+		{#if securityError}
+			<p class="muted">{securityError}</p>
+		{:else if !security}
+			<p class="muted">Checking deployment security posture…</p>
+		{:else}
+			<p class="muted">
+				Active cipher: <strong>{security.cipher}</strong> · KDF: <strong>{security.kdf}</strong> ·
+				Deployment: <code>{security.deployment}</code>
+			</p>
+			<ul class="sec-grid">
+				{#each security.rows as row (row.id)}
+					<li class="sec-card">
+						<div class="sec-top">
+							<span class="sec-label">{row.label}</span>
+							<span class="sec-pill {row.state}">
+								{row.state === 'attested'
+									? 'TEE Attested'
+									: row.state === 'local'
+										? 'Host Local'
+										: row.state === 'protected'
+											? 'Encrypted'
+											: 'ZDR Routed'}
+							</span>
+						</div>
+						<p class="sec-summary">{row.summary}</p>
+						<p class="desc">{row.detail}</p>
+						{#if row.evidence}
+							<p class="sec-evidence">{row.evidence}</p>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+
+	<section aria-labelledby="release-h">
+		<h2 id="release-h">{RELEASE_NOTES.title}</h2>
+		<p class="muted">{RELEASE_NOTES.summary}</p>
+		<ul class="release-list">
+			{#each RELEASE_NOTES.highlights as item (item)}
+				<li>{item}</li>
+			{/each}
+		</ul>
+	</section>
 
 	<section aria-labelledby="appearance-h">
 		<h2 id="appearance-h">Appearance</h2>
@@ -385,6 +442,84 @@
 		gap: 0.5rem;
 		font-weight: 600;
 		font-size: 0.875rem;
+	}
+	.sec-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	.wp-link {
+		font-size: 0.8125rem;
+		font-weight: 700;
+		color: var(--paper);
+	}
+	.sec-grid {
+		list-style: none;
+		margin: 0.75rem 0 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+		gap: 0.75rem;
+	}
+	.sec-card {
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		padding: 0.875rem 1rem;
+		background: var(--surface);
+		display: grid;
+		gap: 0.375rem;
+		align-content: start;
+	}
+	.sec-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.sec-label {
+		font-size: 0.75rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+	.sec-pill {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		padding: 0.125rem 0.5rem;
+		border-radius: 999px;
+		border: 1px solid var(--rule);
+		color: var(--paper);
+	}
+	.sec-pill.protected,
+	.sec-pill.attested,
+	.sec-pill.local {
+		border-color: var(--line-green);
+		color: var(--line-green);
+	}
+	.sec-pill.standard {
+		border-color: var(--line-yellow);
+		color: var(--line-yellow);
+	}
+	.sec-summary {
+		margin: 0;
+		font-weight: 700;
+		font-size: 0.9375rem;
+	}
+	.sec-evidence {
+		margin: 0.125rem 0 0;
+		font-size: 0.75rem;
+		color: var(--muted);
+		line-height: 1.4;
+	}
+	.release-list {
+		margin: 0.5rem 0 0;
+		padding-left: 1.125rem;
+		display: grid;
+		gap: 0.375rem;
+		font-size: 0.875rem;
+		color: var(--text-soft);
 	}
 	@media (max-width: 820px) {
 		.page {

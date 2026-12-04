@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api.ts';
 	import { nearWallets, signChallenge, type NearChallenge, type NearSigned, type NearWalletOption } from '#lib/near-login.ts';
 	import Alert from '#lib/components/Alert.svelte';
@@ -15,8 +16,16 @@
 	let busy = $state(false);
 	let issuedCode = $state('');
 
+	function nextDestination() {
+		const raw = page.url.searchParams.get('next');
+		if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/login')) {
+			return '/chat';
+		}
+		return raw;
+	}
+
 	// New accounts land in the app, which offers to add tokens.
-	const codeSaved = () => goto('/chat');
+	const codeSaved = () => goto(nextDestination());
 
 	const titles: Record<Mode, string> = {
 		login: 'Sign in',
@@ -31,7 +40,7 @@
 		try {
 			if (mode === 'login') {
 				await api.login(email, password);
-				await goto('/chat');
+				await goto(nextDestination());
 			} else if (mode === 'signup') {
 				issuedCode = (await api.signup(email, password)).recovery_code;
 			} else {
@@ -114,7 +123,7 @@
 		try {
 			const r = await api.nearLogin(nearSigned, nearChallenge.nonce, passphrase, near === 'create');
 			if (r.recovery_code) issuedCode = r.recovery_code;
-			else await goto('/chat');
+			else await goto(nextDestination());
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404 && near === 'unlock') {
 				// First time with this account: choose a passphrase instead.

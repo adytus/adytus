@@ -27,8 +27,8 @@ Key hierarchy:
 
 Sessions as decrypt hosts:
 
-- While a user is connected, the session holds the unwrapped MK in memory and can unwrap DEKs.
-- The browser decrypts chats client-side.
+- While a user is connected, the in-memory session holds the cookie-sealed MK and unwraps DEKs in volatile server RAM only for active requests, zeroing keys on handler exit.
+- Encryption and decryption run in the Go API (zero-knowledge at rest: DB and S3 hold only ciphertext and wrapped keys; plaintext is never persisted unencrypted).
 - **Decided: offline decryption is opt-in per object.** By default a DEK is wrapped only with the MK, so nothing is readable while the user is offline. When the user opts an object in (e.g. for background title generation or file processing), its DEK is also wrapped with the server key (`SERVER_KEY`) and stored in `objects.server_wrapped_dek`. Clearing that column revokes access. The UI must make clear which objects are opted in, since those are readable by whoever holds the server key.
 - Prompts must reach OpenRouter in plaintext, so the backend sees them in memory during a request but must never persist them unencrypted.
 

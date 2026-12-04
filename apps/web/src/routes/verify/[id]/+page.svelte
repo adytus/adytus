@@ -22,9 +22,9 @@
 		result?.receipts.every((r) => r.checks.signature.ok && r.checks.attested.ok && r.checks.hashes.ok) ?? false
 	);
 	const rows = (r: VerifyResult['receipts'][number]): [string, VerifyCheck][] => [
-		['Signature valid', r.checks.signature],
-		['Signer matches attested TEE key', r.checks.attested],
-		['Hashes match', r.checks.hashes]
+		['Enclave signature valid (EIP-191)', r.checks.signature],
+		['Signer & nonce in NEAR AI TDX report_data', r.checks.attested],
+		['Exact-byte SHA-256 hashes match', r.checks.hashes]
 	];
 	const when = (s?: string) => (s ? new Date(s).toLocaleString() : '');
 </script>
@@ -43,11 +43,12 @@
 		<p class="muted">Checking…</p>
 	{:else}
 		<section class="verdict" class:ok={allOk}>
-			<h1>{allOk ? '✓ Verified in TEE' : '✕ Not verified'}</h1>
+			<h1>{allOk ? '✓ Receipt checks passed' : '✕ Not verified'}</h1>
 			<p>
 				{#if allOk}
-					This reply was produced inside NEAR AI's sealed enclave. The enclave's key signed the exact bytes
-					sent and received, and that key is bound to a fresh Intel TDX attestation.
+					NEAR AI's reported enclave key signed the exact SHA-256 request and response bytes, and that key + fresh
+					nonce appear in NEAR AI's TDX <code>report_data</code>. Full Intel/NVIDIA hardware certificate chains can be
+					validated with the CLI below.
 				{:else}
 					At least one check below didn't pass.
 				{/if}

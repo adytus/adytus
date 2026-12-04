@@ -15,7 +15,7 @@ export default defineConfig({
 
 			// Deployed on Vercel. The client-rendered shell is served statically and
 			// /api is rewritten to the backend in vercel.json.
-			adapter: adapter()
+			adapter: adapter({ runtime: 'nodejs24.x' })
 		})
 	],
 	server: {

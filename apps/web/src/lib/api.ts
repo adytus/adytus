@@ -14,6 +14,8 @@ export type Model = {
 	tools: boolean;
 	// Served by NEAR AI from a sealed enclave (TEE).
 	private_inference?: boolean;
+	// Public provider badge derived server-side without leaking upstream slugs.
+	provider_badge?: 'nearai' | 'adytus_tee' | 'local' | '';
 	icon: ModelIcon;
 };
 export type ModelIcon = { code: string; color: string; shape: 'circle' | 'square' | 'diamond' | 'hexagon' };
@@ -212,6 +214,14 @@ async function fail(res: Response): Promise<never> {
 	throw new ApiError(res.status, code, message);
 }
 
+let unauthorizedHandler: (() => void) | null = null;
+let redirectingUnauthorized = false;
+
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+	unauthorizedHandler = fn;
+	if (!fn) redirectingUnauthorized = false;
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
 	const init: RequestInit = { method, credentials: 'same-origin', headers: {} };
 	if (body instanceof FormData) {
@@ -222,8 +232,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 	}
 	const res = await fetch(path, init);
 	if (res.status === 401 && !path.startsWith('/api/auth/') && path !== '/api/me') {
-		// Session expired or the server restarted (sessions are memory-only).
-		location.assign('/login');
+		if (unauthorizedHandler && !redirectingUnauthorized) {
+			redirectingUnauthorized = true;
+			unauthorizedHandler();
+		}
 	}
 	if (!res.ok) await fail(res);
 	if (res.status === 204) return undefined as T;
@@ -283,6 +295,7 @@ export const api = {
 	deleteChat: (id: string) => call<void>('DELETE', `/api/chats/${id}`),
 	setChatOffline: (id: string, enabled: boolean) =>
 		call<{ chat: Chat }>('PUT', `/api/chats/${id}/offline`, { enabled }),
+	chatExportURL: (id: string) => `/api/chats/${id}/export`,
 
 	files: () => get<{ files: FileItem[] }>('/api/files'),
 	upload: (file: File) => {
@@ -299,10 +312,35 @@ export const api = {
 
 	settings: () => get<Settings>('/api/settings'),
 	setTool: (id: string, on: boolean) => call<Settings>('PUT', '/api/settings', { tools: { [id]: on } }),
-	setAutoTitle: (on: boolean) => call<Settings>('PUT', '/api/settings', { auto_title: on })
+	setAutoTitle: (on: boolean) => call<Settings>('PUT', '/api/settings', { auto_title: on }),
+	dismissRelease: (releaseID: string) =>
+		call<Settings>('PUT', '/api/settings', { dismissed_release_id: releaseID }),
+	securityStatus: () => get<SecurityStatus>('/api/security/status')
 };
 
-export type Settings = { tools: Tool[]; auto_title: boolean };
+export type Settings = {
+	tools: Tool[];
+	auto_title: boolean;
+	dismissed_release_id?: string;
+};
+
+export type SecurityRow = {
+	id: 'client' | 'server' | 'inference_gpu' | 'chat_storage';
+	label: string;
+	state: 'protected' | 'attested' | 'local' | 'standard';
+	summary: string;
+	detail: string;
+	evidence?: string;
+};
+
+export type SecurityStatus = {
+	deployment: string;
+	cipher: string;
+	kdf: string;
+	pq_ready_at_rest: boolean;
+	go_tls_pq_supported: boolean;
+	rows: SecurityRow[];
+};
 
 export type StreamHandlers = {
 	// model is sent when the server moved the chat, as single model mode

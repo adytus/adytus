@@ -1,13 +1,15 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api, ApiError } from '#lib/api.ts';
+	import { api, ApiError, setUnauthorizedHandler } from '#lib/api.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import Wordmark from '#lib/components/Wordmark.svelte';
 	import FareCard from '#lib/components/FareCard.svelte';
 	import ModelIcon from '#lib/components/ModelIcon.svelte';
 	import Alert from '#lib/components/Alert.svelte';
 	import TopUpDialog from '#lib/components/TopUpDialog.svelte';
+	import ReleaseBanner from '#lib/components/ReleaseBanner.svelte';
 	import type { LayoutProps } from './$types';
 	import { differenceInCalendarDays, format, isThisYear, isToday, isYesterday } from 'date-fns';
 	import type { Chat } from '#lib/api.ts';
@@ -17,14 +19,33 @@
 	let failure = $state('');
 	let railOpen = $state(false);
 
-	$effect(() => {
-		app.load().then(
-			() => (ready = true),
-			(err) => {
-				if (err instanceof ApiError && err.status === 401) goto('/login');
-				else failure = err instanceof ApiError ? err.message : 'The API did not answer.';
+	function loginHref() {
+		const dest = `${page.url.pathname}${page.url.search}`;
+		if (!dest || dest === '/' || dest === '/chat' || dest.startsWith('/login')) return '/login';
+		return `/login?next=${encodeURIComponent(dest)}`;
+	}
+
+	async function bootstrap() {
+		failure = '';
+		try {
+			await app.load();
+			ready = true;
+		} catch (err) {
+			if (err instanceof ApiError && err.status === 401) {
+				await goto(loginHref(), { replaceState: true });
+			} else {
+				failure = err instanceof ApiError ? err.message : 'The API did not answer.';
 			}
-		);
+		}
+	}
+
+	onMount(() => {
+		setUnauthorizedHandler(() => {
+			app.clear();
+			goto(loginHref(), { replaceState: true });
+		});
+		void bootstrap();
+		return () => setUnauthorizedHandler(null);
 	});
 
 	// Nothing works without tokens: offer to add some once, when an unpaid
@@ -93,7 +114,7 @@
 	<div class="center">
 		<Alert title="Adytus can't reach its server">
 			<p>{failure} Check that the API is running, then try again.</p>
-			{#snippet action()}<button class="btn" onclick={() => location.reload()}>Try again</button>{/snippet}
+			{#snippet action()}<button class="btn" onclick={() => bootstrap()}>Try again</button>{/snippet}
 		</Alert>
 	</div>
 {:else if !ready}
@@ -150,6 +171,15 @@
 		</nav>
 
 		<main class="stage">
+			{#if app.workspaceError}
+				<div class="stage-banner">
+					<Alert title="Workspace data failed to load">
+						<p>{app.workspaceError}</p>
+						{#snippet action()}<button class="btn" onclick={() => app.loadWorkspace()}>Retry</button>{/snippet}
+					</Alert>
+				</div>
+			{/if}
+			<ReleaseBanner />
 			{@render children()}
 		</main>
 	</div>
@@ -311,6 +341,11 @@
 		min-width: 0;
 		min-height: 0;
 		overflow-y: auto;
+	}
+	.stage-banner {
+		padding: 0.75rem 1.25rem 0;
+		max-width: 52rem;
+		margin: 0 auto;
 	}
 	@media (max-width: 820px) {
 		.shell {

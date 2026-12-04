@@ -235,6 +235,8 @@ type Settings struct {
 	Tools map[string]bool `json:"tools"`
 	// AutoTitle has the model name new chats; nil means on.
 	AutoTitle *bool `json:"auto_title,omitempty"`
+	// DismissedReleaseID records the release notice the user permanently dismissed.
+	DismissedReleaseID string `json:"dismissed_release_id,omitempty"`
 }
 
 func (st Settings) AutoTitleOn() bool { return st.AutoTitle == nil || *st.AutoTitle }

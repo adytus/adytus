@@ -23,7 +23,11 @@ func (s *Server) settingsView(st store.Settings) fiber.Map {
 	for _, info := range s.Tools.Infos() {
 		list = append(list, toolState{info, on[info.ID]})
 	}
-	return fiber.Map{"tools": list, "auto_title": st.AutoTitleOn()}
+	return fiber.Map{
+		"tools":                list,
+		"auto_title":           st.AutoTitleOn(),
+		"dismissed_release_id": st.DismissedReleaseID,
+	}
 }
 
 func (s *Server) getSettings(c fiber.Ctx) error {
@@ -38,8 +42,9 @@ func (s *Server) getSettings(c fiber.Ctx) error {
 // left out keep their value.
 func (s *Server) putSettings(c fiber.Ctx) error {
 	var req struct {
-		Tools     map[string]bool `json:"tools"`
-		AutoTitle *bool           `json:"auto_title"`
+		Tools              map[string]bool `json:"tools"`
+		AutoTitle          *bool           `json:"auto_title"`
+		DismissedReleaseID *string         `json:"dismissed_release_id" validate:"omitempty,max=64"`
 	}
 	if err := c.Bind().Body(&req); err != nil {
 		return err
@@ -60,6 +65,9 @@ func (s *Server) putSettings(c fiber.Ctx) error {
 	}
 	if req.AutoTitle != nil {
 		st.AutoTitle = req.AutoTitle
+	}
+	if req.DismissedReleaseID != nil {
+		st.DismissedReleaseID = *req.DismissedReleaseID
 	}
 	if err := s.Store.SetSettings(c.Context(), a.UserID, st); err != nil {
 		return err

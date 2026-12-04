@@ -8,8 +8,15 @@
 		steps,
 		color = 'var(--line-purple)',
 		onview,
-		coding = false
-	}: { steps: ToolStep[]; color?: string; onview?: (id: string) => void; coding?: boolean } = $props();
+		coding = false,
+		showFiles = true
+	}: {
+		steps: ToolStep[];
+		color?: string;
+		onview?: (id: string) => void;
+		coding?: boolean;
+		showFiles?: boolean;
+	} = $props();
 
 	let noThumb = $state<Record<string, boolean>>({});
 
@@ -87,7 +94,7 @@
 				</div>
 			</details>
 			{#if s.tool === 'python' && !s.done && coding}<pre class="code peek">{arg}</pre>{/if}
-			{#if s.files?.length}
+			{#if showFiles && s.files?.length}
 				<ul class="made">
 					{#each s.files as f (f.id)}
 						<li>

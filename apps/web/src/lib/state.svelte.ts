@@ -23,6 +23,10 @@ class AppState {
 	// Bumped by New chat, so a click while already on a new chat starts over
 	// instead of keeping its draft and attachments.
 	newChat = $state(0);
+	// Release ID permanently dismissed by the user across sessions.
+	dismissedReleaseID = $state('');
+	// Non-fatal workspace load error after /api/me succeeded.
+	workspaceError = $state('');
 
 	can(privilege: string) {
 		return this.privileges.includes(privilege);
@@ -33,19 +37,40 @@ class AppState {
 	}
 
 	async load() {
-		const [{ user, privileges }, { balance }, { chats }, models] = await Promise.all([
-			api.me(),
-			api.balance(),
-			api.chats(),
-			api.models()
-		]);
+		this.workspaceError = '';
+		// Resolve session first so unauthenticated visits route cleanly to
+		// /login without firing parallel protected calls that abort each other.
+		const { user, privileges } = await api.me();
 		this.user = user;
 		this.privileges = privileges;
-		this.balance = balance;
-		this.chats = newestFirst(chats);
-		this.models = models.models;
-		this.defaultModel = models.default;
-		this.singleModel = models.single;
+		await this.loadWorkspace();
+	}
+
+	async loadWorkspace() {
+		this.workspaceError = '';
+		try {
+			const [{ balance }, { chats }, models, settings] = await Promise.all([
+				api.balance(),
+				api.chats(),
+				api.models(),
+				api.settings().catch(() => null)
+			]);
+			this.balance = balance;
+			this.chats = newestFirst(chats);
+			this.models = models.models;
+			this.defaultModel = models.default;
+			this.singleModel = models.single;
+			if (settings?.dismissed_release_id) {
+				this.dismissedReleaseID = settings.dismissed_release_id;
+			}
+		} catch (err) {
+			this.workspaceError = err instanceof Error ? err.message : 'Could not load workspace data.';
+		}
+	}
+
+	async dismissRelease(id: string) {
+		this.dismissedReleaseID = id;
+		await api.dismissRelease(id);
 	}
 
 	openTopUp() {
@@ -75,6 +100,8 @@ class AppState {
 		this.balance = null;
 		this.chats = [];
 		this.topUp = false;
+		this.dismissedReleaseID = '';
+		this.workspaceError = '';
 	}
 }
 

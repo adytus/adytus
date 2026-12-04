@@ -146,6 +146,7 @@ func (s *Server) routes() {
 	me.Get("/chats", s.listChats)
 	me.Post("/chats", s.createChat)
 	me.Get("/chats/:id", s.getChat)
+	me.Get("/chats/:id/export", s.exportChat)
 	me.Get("/chats/:id/receipts", s.chatReceipts)
 	me.Patch("/chats/:id", s.updateChat)
 	me.Delete("/chats/:id", s.deleteChat)
@@ -161,6 +162,7 @@ func (s *Server) routes() {
 
 	me.Get("/settings", s.getSettings)
 	me.Put("/settings", s.putSettings)
+	me.Get("/security/status", s.securityStatus)
 
 	me.Get("/files", s.listFiles)
 	me.Post("/files", s.uploadFile)
@@ -206,10 +208,7 @@ func (s *Server) listModels(c fiber.Ctx) error {
 			def = visible[0].ID
 		}
 	}
-	var models any = visible
-	if !s.isBackoffice(c) {
-		models = withoutModelInternals(visible)
-	}
+	models := modelViews(visible, s.isBackoffice(c))
 	return c.JSON(fiber.Map{"models": models, "default": def, "single": single})
 }
 
@@ -253,11 +252,23 @@ func (s *Server) ollamaActive(ctx context.Context) bool {
 	return s.ollamaUp
 }
 
-// withoutModelInternals strips what ordinary users don't need from a catalog:
-// the per-token prices, the identity instruction, and the upstream model and
-// provider a rebrand hides. They only need names, descriptions and
-// capabilities; the backoffice and admins using the chat keep the rest.
-func withoutModelInternals(models []llm.Model) []map[string]any {
+// providerBadge derives a safe public provider label from server-owned
+// provider identity without leaking upstream model slugs or rebrands.
+func providerBadge(m llm.Model) string {
+	switch m.Provider {
+	case llm.NearAI:
+		return "nearai"
+	case llm.Ollama:
+		return "local"
+	default:
+		return ""
+	}
+}
+
+// modelViews adds the server-owned provider_badge and strips internal catalog
+// fields (prices, identity instruction, upstream slug, raw provider) for
+// ordinary users.
+func modelViews(models []llm.Model, includeInternals bool) []map[string]any {
 	out := make([]map[string]any, 0, len(models))
 	for _, m := range models {
 		raw, err := json.Marshal(m)
@@ -268,11 +279,16 @@ func withoutModelInternals(models []llm.Model) []map[string]any {
 		if err := json.Unmarshal(raw, &view); err != nil {
 			continue
 		}
-		delete(view, "prompt_usd_per_mtok")
-		delete(view, "completion_usd_per_mtok")
-		delete(view, "identity")
-		delete(view, "upstream")
-		delete(view, "provider")
+		if badge := providerBadge(m); badge != "" {
+			view["provider_badge"] = badge
+		}
+		if !includeInternals {
+			delete(view, "prompt_usd_per_mtok")
+			delete(view, "completion_usd_per_mtok")
+			delete(view, "identity")
+			delete(view, "upstream")
+			delete(view, "provider")
+		}
 		out = append(out, view)
 	}
 	return out

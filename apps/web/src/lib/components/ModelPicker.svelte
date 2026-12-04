@@ -82,6 +82,8 @@
 								</span>
 							{/if}
 							<span class="caps">
+								{#if m.provider_badge === 'nearai'}<span class="badge near">Powered by NEAR AI</span>{/if}
+								{#if m.provider_badge === 'local'}<span class="badge local">Local Ollama</span>{/if}
 								{#if m.vision}<span>Sees images</span>{/if}
 								{#if m.tools}<span>Uses tools</span>{/if}
 								<span>{Math.round(m.context_tokens / 1000)}K context</span>
