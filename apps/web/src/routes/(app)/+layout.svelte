@@ -9,7 +9,8 @@
 	import ModelIcon from '#lib/components/ModelIcon.svelte';
 	import Alert from '#lib/components/Alert.svelte';
 	import TopUpDialog from '#lib/components/TopUpDialog.svelte';
-	import ReleaseBanner from '#lib/components/ReleaseBanner.svelte';
+	import ReleaseDialog from '#lib/components/ReleaseDialog.svelte';
+	import { CURRENT_RELEASE_ID } from '#lib/release.ts';
 	import type { LayoutProps } from './$types';
 	import { differenceInCalendarDays, format, isThisYear, isToday, isYesterday } from 'date-fns';
 	import type { Chat } from '#lib/api.ts';
@@ -18,6 +19,16 @@
 	let ready = $state(false);
 	let failure = $state('');
 	let railOpen = $state(false);
+	const releasePending = $derived(
+		app.releasePreferencesLoaded &&
+		app.dismissedReleaseID !== CURRENT_RELEASE_ID &&
+		app.closedReleaseID !== CURRENT_RELEASE_ID
+	);
+
+	function closeRelease(permanent: boolean) {
+		app.closedReleaseID = CURRENT_RELEASE_ID;
+		if (permanent) app.dismissedReleaseID = CURRENT_RELEASE_ID;
+	}
 
 	function loginHref() {
 		const dest = `${page.url.pathname}${page.url.search}`;
@@ -52,7 +63,7 @@
 	// account first arrives.
 	let offered = false;
 	$effect(() => {
-		if (ready && !offered && !app.billingDisabled && app.balance && app.balance.purchased_micros === 0) {
+		if (ready && !releasePending && !offered && !app.billingDisabled && app.balance && app.balance.purchased_micros === 0) {
 			offered = true;
 			app.openTopUp();
 		}
@@ -181,10 +192,12 @@
 					</Alert>
 				</div>
 			{/if}
-			<ReleaseBanner />
 			{@render children()}
 		</main>
 	</div>
+	{#if releasePending && !app.topUp}
+		<ReleaseDialog onclose={closeRelease} />
+	{/if}
 	{#if !app.billingDisabled}
 		<TopUpDialog />
 	{/if}

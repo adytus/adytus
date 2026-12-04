@@ -25,6 +25,8 @@ class AppState {
 	newChat = $state(0);
 	// Release ID permanently dismissed by the user across sessions.
 	dismissedReleaseID = $state('');
+	closedReleaseID = $state('');
+	releasePreferencesLoaded = $state(false);
 	// Non-fatal workspace load error after /api/me succeeded.
 	workspaceError = $state('');
 	// Billing mode from /api/me: 'prepaid' (default) or 'disabled' (local self-host).
@@ -57,29 +59,28 @@ class AppState {
 
 	async loadWorkspace() {
 		this.workspaceError = '';
+		const preferences = api.settings().then(
+			(settings) => {
+				this.dismissedReleaseID = settings.dismissed_release_id ?? '';
+				this.releasePreferencesLoaded = true;
+			},
+			() => {}
+		);
 		try {
-			const [balRes, { chats }, models, settings] = await Promise.all([
+			const [balRes, { chats }, models] = await Promise.all([
 				this.billingDisabled ? Promise.resolve(null) : api.balance(),
 				api.chats(),
-				api.models(),
-				api.settings().catch(() => null)
+				api.models()
 			]);
 			this.balance = balRes?.balance ?? null;
 			this.chats = newestFirst(chats);
 			this.models = models.models;
 			this.defaultModel = models.default;
 			this.singleModel = models.single;
-			if (settings?.dismissed_release_id) {
-				this.dismissedReleaseID = settings.dismissed_release_id;
-			}
 		} catch (err) {
 			this.workspaceError = err instanceof Error ? err.message : 'Could not load workspace data.';
 		}
-	}
-
-	async dismissRelease(id: string) {
-		this.dismissedReleaseID = id;
-		await api.dismissRelease(id);
+		await preferences;
 	}
 
 	openTopUp() {
@@ -111,6 +112,8 @@ class AppState {
 		this.chats = [];
 		this.topUp = false;
 		this.dismissedReleaseID = '';
+		this.closedReleaseID = '';
+		this.releasePreferencesLoaded = false;
 		this.workspaceError = '';
 	}
 }

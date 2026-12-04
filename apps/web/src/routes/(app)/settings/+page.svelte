@@ -122,8 +122,8 @@
 		<h2 id="release-h">{RELEASE_NOTES.title}</h2>
 		<p class="muted">{RELEASE_NOTES.summary}</p>
 		<ul class="release-list">
-			{#each RELEASE_NOTES.highlights as item (item)}
-				<li>{item}</li>
+			{#each RELEASE_NOTES.highlights as item (item.title)}
+				<li><strong>{item.title}.</strong> {item.description}</li>
 			{/each}
 		</ul>
 	</section>
