@@ -1,5 +1,14 @@
 import { compareDesc } from 'date-fns';
-import { api, type Balance, type Chat, type Model, type User, type Attachment } from './api.ts';
+import {
+	api,
+	type Balance,
+	type Chat,
+	type Model,
+	type User,
+	type Attachment,
+	type OrgSummary,
+	type TemplateItem
+} from './api.ts';
 
 // The API sends local-offset times and the browser writes UTC ones, so chats
 // are ordered by the instant, not the string.
@@ -32,9 +41,18 @@ class AppState {
 	// Billing mode from /api/me: 'prepaid' (default) or 'disabled' (local self-host).
 	billingMode = $state<'prepaid' | 'disabled'>('prepaid');
 	billingMethods = $state<string[]>([]);
+	// Active workspace: null = Personal vault, or an organization ID.
+	orgs = $state<OrgSummary[]>([]);
+	activeOrgID = $state<string | null>(null);
+	templates = $state<TemplateItem[]>([]);
+	selectedTemplateID = $state<string | null>(null);
 
 	get billingDisabled() {
 		return this.billingMode === 'disabled';
+	}
+
+	get activeOrg() {
+		return this.orgs.find((o) => o.id === this.activeOrgID) ?? null;
 	}
 
 	can(privilege: string) {
@@ -67,20 +85,50 @@ class AppState {
 			() => {}
 		);
 		try {
-			const [balRes, { chats }, models] = await Promise.all([
+			const [balRes, { chats }, models, orgsRes] = await Promise.all([
 				this.billingDisabled ? Promise.resolve(null) : api.balance(),
 				api.chats(),
-				api.models()
+				api.models(),
+				api.orgs().catch(() => ({ orgs: [] as OrgSummary[] }))
 			]);
 			this.balance = balRes?.balance ?? null;
 			this.chats = newestFirst(chats);
 			this.models = models.models;
 			this.defaultModel = models.default;
 			this.singleModel = models.single;
+			this.orgs = orgsRes.orgs;
+			if (this.activeOrgID && !this.orgs.some((o) => o.id === this.activeOrgID)) {
+				this.activeOrgID = null;
+			}
+			await this.refreshTemplates();
 		} catch (err) {
 			this.workspaceError = err instanceof Error ? err.message : 'Could not load workspace data.';
 		}
 		await preferences;
+	}
+
+	async refreshOrgs() {
+		this.orgs = (await api.orgs()).orgs;
+		if (this.activeOrgID && !this.orgs.some((o) => o.id === this.activeOrgID)) {
+			this.activeOrgID = null;
+		}
+	}
+
+	async refreshTemplates() {
+		try {
+			this.templates = (await api.templates(this.activeOrgID)).templates;
+			if (this.selectedTemplateID && !this.templates.some((t) => t.id === this.selectedTemplateID)) {
+				this.selectedTemplateID = null;
+			}
+		} catch {
+			this.templates = [];
+		}
+	}
+
+	async selectWorkspace(orgID: string | null) {
+		this.activeOrgID = orgID;
+		this.selectedTemplateID = null;
+		await this.refreshTemplates();
 	}
 
 	openTopUp() {
@@ -115,6 +163,10 @@ class AppState {
 		this.closedReleaseID = '';
 		this.releasePreferencesLoaded = false;
 		this.workspaceError = '';
+		this.orgs = [];
+		this.activeOrgID = null;
+		this.templates = [];
+		this.selectedTemplateID = null;
 	}
 }
 

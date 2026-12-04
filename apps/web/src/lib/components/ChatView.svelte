@@ -325,7 +325,7 @@
 					},
 					done: (d) => {
 						messages = [...messages.filter((m) => m.id !== tempID), d.user_message, d.message];
-						app.balance = d.balance;
+						if (d.balance) app.balance = d.balance;
 						liveText = '';
 						liveSteps = [];
 						liveThinking = '';
@@ -336,7 +336,8 @@
 						sendError = { code: d.error, message: d.message };
 					}
 				},
-				controller.signal
+				controller.signal,
+				{ orgID: app.activeOrgID, templateID: app.selectedTemplateID }
 			);
 		} catch (err) {
 			if (err instanceof DOMException && err.name === 'AbortError') {
@@ -828,6 +829,28 @@
 
 	<form class="composer" onsubmit={submit}>
 		<div class="column">
+			{#if app.activeOrg || app.templates.length > 0}
+				<div class="ctx-bar">
+					{#if app.activeOrg}
+						<span class="ctx-pill">Org: {app.activeOrg.name}</span>
+					{/if}
+					{#if app.templates.length > 0}
+						<label class="tpl-select">
+							<span>Template</span>
+							<select
+								value={app.selectedTemplateID ?? ''}
+								onchange={(e) => (app.selectedTemplateID = e.currentTarget.value || null)}
+								disabled={streaming}
+							>
+								<option value="">None</option>
+								{#each app.templates as t (t.id)}
+									<option value={t.id}>{t.name}</option>
+								{/each}
+							</select>
+						</label>
+					{/if}
+				</div>
+			{/if}
 			{#if attached.length || pending.length}
 				<ul class="chips">
 					{#each attached as a (a.id)}
@@ -1420,6 +1443,38 @@
 	}
 	.note {
 		color: var(--muted);
+	}
+	.ctx-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		margin-bottom: 0.5rem;
+		font-size: 0.8125rem;
+	}
+	.ctx-pill {
+		font-size: 0.75rem;
+		font-weight: 700;
+		padding: 0.15rem 0.55rem;
+		border-radius: 999px;
+		border: 1px solid var(--line-blue);
+		color: var(--paper);
+	}
+	.tpl-select {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		color: var(--muted);
+		font-weight: 600;
+	}
+	.tpl-select select {
+		font: inherit;
+		font-size: 0.8125rem;
+		padding: 0.2rem 0.45rem;
+		border-radius: 6px;
+		border: 1px solid var(--rule);
+		background: var(--surface);
+		color: var(--paper);
 	}
 	.provider-pill {
 		font-size: 0.75rem;

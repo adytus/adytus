@@ -70,6 +70,32 @@
 	let nearLoginOn = $state(false);
 	let nearNetwork = $state<'mainnet' | 'testnet'>('mainnet');
 
+	// Company OIDC SSO (enter organization slug to start PKCE OIDC flow).
+	let ssoOpen = $state(false);
+	let ssoSlug = $state('');
+
+	async function startSSO() {
+		error = '';
+		const slug = ssoSlug.trim().toLowerCase();
+		if (!slug) {
+			error = 'Enter your organization slug.';
+			return;
+		}
+		busy = true;
+		try {
+			const st = await api.oidcOrgStatus(slug);
+			if (!st.enabled) {
+				error = 'Company SSO is not enabled for that organization.';
+				return;
+			}
+			location.assign(`/api/auth/oidc/start?org=${encodeURIComponent(slug)}&next=${encodeURIComponent(nextDestination())}`);
+		} catch (err) {
+			error = err instanceof ApiError ? err.message : 'Could not check Company SSO.';
+		} finally {
+			busy = false;
+		}
+	}
+
 	$effect(() => {
 		api.nearLoginStatus().then(
 			(s) => {
@@ -275,6 +301,19 @@
 						Login with NEAR{nearNetwork === 'testnet' ? ' (testnet)' : ''}
 					</button>
 				{/if}
+				{#if mode === 'login'}
+					<div class="or"><span>company sso</span></div>
+					{#if !ssoOpen}
+						<button type="button" class="btn" disabled={busy} onclick={() => (ssoOpen = true)}>
+							Sign in with Company SSO
+						</button>
+					{:else}
+						<div class="sso-box">
+							<input type="text" placeholder="Organization slug (e.g. acme)" bind:value={ssoSlug} />
+							<button type="button" class="btn primary" disabled={busy} onclick={startSSO}>Continue</button>
+						</div>
+					{/if}
+				{/if}
 			</div>
 		</form>
 	{/if}
@@ -405,6 +444,20 @@
 		color: inherit;
 		text-decoration: underline;
 		cursor: pointer;
+	}
+	.sso-box {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.sso-box input {
+		flex: 1;
+		min-width: 0;
+		font: inherit;
+		padding: 0.5rem 0.65rem;
+		border-radius: 6px;
+		border: 1px solid var(--rule);
+		background: var(--surface);
+		color: var(--paper);
 	}
 	@media (max-width: 760px) {
 		main {

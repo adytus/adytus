@@ -104,8 +104,8 @@ func (s *Server) securityStatus(c fiber.Ctx) error {
 			Label:    "Chat storage",
 			State:    "protected",
 			Summary:  "XChaCha20-Poly1305 per-object envelope encryption (zero RSA)",
-			Detail:   "Every chat, message, and S3 file gets a random 256-bit object key (DEK) wrapped with your personal Master Key (derived via Argon2id). No RSA is used at rest; 256-bit symmetric AEAD remains quantum-resistant.",
-			Evidence: "Database and S3 backups contain only authenticated ciphertext and wrapped keys; server-managed offline decryption is not active for personal vaults.",
+			Detail:   "Personal chats, messages, and S3 files each get a random 256-bit DEK wrapped with your personal Master Key (derived via Argon2id). Shared organization files and templates use a versioned per-organization key wrapped with SERVER_KEY.",
+			Evidence: "Personal vaults remain zero-knowledge at rest; organization shared files and templates are server-managed so authorized members can collaborate.",
 		},
 	}
 

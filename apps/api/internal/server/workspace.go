@@ -88,6 +88,52 @@ func (s *Server) newWorkspace(ctx context.Context, a *authCtx, ids []uuid.UUID) 
 	return ws, nil
 }
 
+// addTemplateFile mounts a personal or org-encrypted template file (e.g. a
+// .pptx deck template) into the workspace under a collision-safe "template-"
+// prefix so Pyodide scripts can open it alongside user uploads.
+func (ws *workspace) addTemplateFile(ctx context.Context, a *authCtx, org *store.Organization, fileID uuid.UUID) (string, error) {
+	if org != nil {
+		var o store.Object
+		err := ws.s.Store.DB.QueryRow(ctx, `
+			SELECT id, user_id, parent_id, kind, wrapped_dek, server_wrapped_dek, ciphertext, s3_key, created_at, updated_at
+			FROM objects WHERE id = $1 AND org_id = $2 AND kind = 'file'`, fileID, org.ID,
+		).Scan(&o.ID, &o.UserID, &o.ParentID, &o.Kind, &o.WrappedDEK, &o.ServerWrappedDEK,
+			&o.Ciphertext, &o.S3Key, &o.CreatedAt, &o.UpdatedAt)
+		if err != nil {
+			return "", errs.NotFound.New("template file not found")
+		}
+		orgKey, err := ws.s.openOrgKey(org)
+		if err != nil {
+			return "", err
+		}
+		defer crypto.Zero(orgKey)
+		dek, err := vault.DEK(orgKey, &o)
+		if err != nil {
+			return "", err
+		}
+		var meta fileMeta
+		if err := vault.OpenWithDEK(dek, &o, &meta); err != nil {
+			crypto.Zero(dek)
+			return "", err
+		}
+		return ws.add("template-"+meta.Name, wsFile{&o, dek}), nil
+	}
+	o, err := ws.s.Store.GetObject(ctx, a.UserID, fileID, store.KindFile)
+	if err != nil {
+		return "", err
+	}
+	dek, err := vault.DEK(a.MK, o)
+	if err != nil {
+		return "", err
+	}
+	var meta fileMeta
+	if err := vault.OpenWithDEK(dek, o, &meta); err != nil {
+		crypto.Zero(dek)
+		return "", err
+	}
+	return ws.add("template-"+meta.Name, wsFile{o, dek}), nil
+}
+
 // add files f under name, or name-2, name-3… when name is taken.
 func (ws *workspace) add(name string, f wsFile) string {
 	ext := path.Ext(name)

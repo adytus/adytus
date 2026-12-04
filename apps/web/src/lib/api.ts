@@ -318,7 +318,128 @@ export const api = {
 	setAutoTitle: (on: boolean) => call<Settings>('PUT', '/api/settings', { auto_title: on }),
 	dismissRelease: (releaseID: string) =>
 		call<Settings>('PUT', '/api/settings', { dismissed_release_id: releaseID }),
-	securityStatus: () => get<SecurityStatus>('/api/security/status')
+	securityStatus: () => get<SecurityStatus>('/api/security/status'),
+
+	// Organizations, invites, shared files, templates, org billing, and OIDC SSO.
+	orgs: () => get<{ orgs: OrgSummary[] }>('/api/orgs'),
+	createOrg: (name: string, slug?: string) => call<{ org: OrgSummary }>('POST', '/api/orgs', { name, slug }),
+	org: (id: string) =>
+		get<{ org: OrgDetail; members: OrgMember[]; invites?: OrgInvite[] }>(`/api/orgs/${id}`),
+	updateOrg: (id: string, patch: { name?: string; policy?: string; daily_cap_micros?: number }) =>
+		call<void>('PATCH', `/api/orgs/${id}`, patch),
+	updateOrgMember: (orgID: string, userID: string, role: OrgRole) =>
+		call<void>('PATCH', `/api/orgs/${orgID}/members/${userID}`, { role }),
+	removeOrgMember: (orgID: string, userID: string) =>
+		call<void>('DELETE', `/api/orgs/${orgID}/members/${userID}`),
+	createOrgInvite: (orgID: string, email: string, role: OrgRole) =>
+		call<{ invite: OrgInvite; invite_path: string }>('POST', `/api/orgs/${orgID}/invites`, { email, role }),
+	revokeOrgInvite: (orgID: string, inviteID: string) =>
+		call<void>('DELETE', `/api/orgs/${orgID}/invites/${inviteID}`),
+	redeemOrgInvite: (token: string) =>
+		call<{ org_id: string; role: OrgRole }>('POST', '/api/invites/redeem', { token }),
+	orgBilling: (orgID: string) =>
+		get<{ balance: Balance; entries: OrgLedgerEntry[] }>(`/api/orgs/${orgID}/billing`),
+	fundOrgBilling: (orgID: string, amount_micros: number, note?: string) =>
+		call<{ balance: Balance }>('POST', `/api/orgs/${orgID}/billing/fund`, { amount_micros, note }),
+	orgFiles: (orgID: string) => get<{ files: OrgFileItem[] }>(`/api/orgs/${orgID}/files`),
+	uploadOrgFile: (orgID: string, file: File) => {
+		const fd = new FormData();
+		fd.append('file', file);
+		return call<{ file: OrgFileItem }>('POST', `/api/orgs/${orgID}/files`, fd);
+	},
+	orgFileURL: (orgID: string, fileID: string) => `/api/orgs/${orgID}/files/${fileID}/content`,
+	deleteOrgFile: (orgID: string, fileID: string) =>
+		call<void>('DELETE', `/api/orgs/${orgID}/files/${fileID}`),
+	templates: (orgID?: string | null) =>
+		get<{ templates: TemplateItem[] }>(orgID ? `/api/templates?org_id=${encodeURIComponent(orgID)}` : '/api/templates'),
+	createTemplate: (payload: {
+		org_id?: string | null;
+		name: string;
+		description?: string;
+		instructions: string;
+		file_ids?: string[];
+	}) => call<{ template: TemplateItem }>('POST', '/api/templates', payload),
+	deleteTemplate: (id: string) => call<void>('DELETE', `/api/templates/${id}`),
+	orgOIDC: (orgID: string) => get<OrgOIDCStatus>(`/api/orgs/${orgID}/oidc`),
+	saveOrgOIDC: (
+		orgID: string,
+		cfg: {
+			issuer_url: string;
+			client_id: string;
+			client_secret?: string;
+			scopes?: string;
+			enforced: boolean;
+			enabled: boolean;
+		}
+	) => call<void>('PUT', `/api/orgs/${orgID}/oidc`, cfg),
+	oidcOrgStatus: (slug: string) =>
+		get<{ enabled: boolean; enforced?: boolean; org_name?: string; org_slug?: string }>(
+			`/api/auth/oidc/status?org=${encodeURIComponent(slug)}`
+		)
+};
+
+export type OrgRole = 'owner' | 'admin' | 'member';
+export type OrgSummary = {
+	id: string;
+	name: string;
+	slug: string;
+	role: OrgRole;
+	key_version: number;
+	daily_cap_micros?: number | null;
+	created_at: string;
+};
+export type OrgDetail = OrgSummary & { policy?: string };
+export type OrgMember = { user_id: string; email: string; role: OrgRole; joined_at: string };
+export type OrgInvite = {
+	id: string;
+	org_id: string;
+	email: string;
+	role: OrgRole;
+	expires_at: string;
+	redeemed_at?: string;
+	revoked_at?: string;
+	created_at: string;
+};
+export type OrgFileItem = {
+	id: string;
+	org_id: string;
+	name: string;
+	mime: string;
+	size: number;
+	image?: boolean;
+	created_at: string;
+};
+export type OrgLedgerEntry = {
+	id: number;
+	org_id: string;
+	actor_user_id?: string;
+	delta_micros: number;
+	delta_tokens: number;
+	reason: string;
+	model?: string;
+	prompt_tokens?: number;
+	completion_tokens?: number;
+	note?: string;
+	created_at: string;
+};
+export type TemplateItem = {
+	id: string;
+	org_id?: string | null;
+	name: string;
+	description?: string;
+	instructions: string;
+	file_ids?: string[];
+	created_at: string;
+	updated_at: string;
+};
+export type OrgOIDCStatus = {
+	configured: boolean;
+	issuer_url?: string;
+	client_id?: string;
+	has_secret?: boolean;
+	scopes?: string;
+	enforced?: boolean;
+	enabled?: boolean;
 };
 
 export type Settings = {
@@ -364,13 +485,17 @@ export async function sendMessage(
 	content: string,
 	fileIDs: string[],
 	on: StreamHandlers,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	opts?: { orgID?: string | null; templateID?: string | null }
 ) {
+	const payload: Record<string, unknown> = { content, file_ids: fileIDs };
+	if (opts?.orgID) payload.org_id = opts.orgID;
+	if (opts?.templateID) payload.template_id = opts.templateID;
 	const res = await fetch(`/api/chats/${chatID}/messages`, {
 		method: 'POST',
 		credentials: 'same-origin',
 		headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-		body: JSON.stringify({ content, file_ids: fileIDs }),
+		body: JSON.stringify(payload),
 		signal
 	});
 	if (!res.ok) await fail(res);

@@ -23,6 +23,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/reaganiwadha/adytus/apps/api/internal/billing"
 	"github.com/reaganiwadha/adytus/apps/api/internal/crypto"
 	"github.com/reaganiwadha/adytus/apps/api/internal/errs"
 	"github.com/reaganiwadha/adytus/apps/api/internal/imageprep"
@@ -352,8 +353,10 @@ const (
 )
 
 type sendReq struct {
-	Content string      `json:"content" validate:"required,max=100000"`
-	FileIDs []uuid.UUID `json:"file_ids" validate:"max=5"`
+	Content    string      `json:"content" validate:"required,max=100000"`
+	FileIDs    []uuid.UUID `json:"file_ids" validate:"max=5"`
+	OrgID      *uuid.UUID  `json:"org_id"`
+	TemplateID *uuid.UUID  `json:"template_id"`
 }
 
 func titleFrom(content string) string {
@@ -531,6 +534,47 @@ func (s *Server) sendMessage(c fiber.Ctx) error {
 	if spec.Identity != "" {
 		system += "\n\n" + spec.Identity
 	}
+
+	// Optional active organization workspace: inject org policy first and bill
+	// against the organization's prepaid wallet rather than personal credits.
+	var activeOrg *store.Organization
+	if req.OrgID != nil {
+		om, err := s.Store.GetOrgMembership(ctx, *req.OrgID, a.UserID)
+		if err != nil {
+			return err
+		}
+		activeOrg = &om.Org
+		if len(om.Org.PolicyCiphertext) > 0 {
+			orgKey, err := s.openOrgKey(&om.Org)
+			if err != nil {
+				return err
+			}
+			policy, err := vault.OpenOrgPolicy(orgKey, om.Org.ID, om.Org.PolicyCiphertext)
+			crypto.Zero(orgKey)
+			if err != nil {
+				return err
+			}
+			if policy != "" {
+				system += "\n\nOrganization policy:\n" + policy
+			}
+		}
+	}
+
+	// Optional personal or org template (instructions + referenced files e.g. .pptx).
+	var tplBody *templateBody
+	var tplOrg *store.Organization
+	if req.TemplateID != nil {
+		tb, tOrg, err := s.loadTemplateForChat(ctx, a, *req.TemplateID)
+		if err != nil {
+			return err
+		}
+		tplBody = &tb
+		tplOrg = tOrg
+		if tb.Instructions != "" {
+			system += "\n\nApplied template (" + tb.Name + "):\n" + tb.Instructions
+		}
+	}
+
 	if opensFiles {
 		var ids []uuid.UUID
 		for _, m := range append(history, messageView{messageBody: userMsg}) {
@@ -548,6 +592,17 @@ func (s *Server) sendMessage(c fiber.Ctx) error {
 		slices.Reverse(ids)
 		if ws, err = s.newWorkspace(ctx, a, ids); err != nil {
 			return err
+		}
+		if tplBody != nil && len(tplBody.FileIDs) > 0 {
+			var mounted []string
+			for _, fid := range tplBody.FileIDs {
+				if name, err := ws.addTemplateFile(ctx, a, tplOrg, fid); err == nil {
+					mounted = append(mounted, name)
+				}
+			}
+			if len(mounted) > 0 {
+				system += "\n\nTemplate files mounted in your Python workspace (/work/in): " + strings.Join(mounted, ", ") + "."
+			}
 		}
 		system += ws.prompt()
 	}
@@ -577,7 +632,16 @@ func (s *Server) sendMessage(c fiber.Ctx) error {
 	// definitions and a full-length reply) now, so a lack of credit is a
 	// plain 402.
 	chatModel := snap.ChatModel(spec)
-	mm := meter.New(chatModel, s.meterLedger(), a.UserID, spec)
+	activeLedger := s.meterLedger()
+	if activeOrg != nil && !s.Config.BillingDisabled() {
+		activeLedger = billing.OrgMeterLedger{
+			OrgLedger: s.OrgLedger,
+			OrgID:     activeOrg.ID,
+			ActorID:   a.UserID,
+			ChatID:    chat.ID,
+		}
+	}
+	mm := meter.New(chatModel, activeLedger, a.UserID, spec)
 	if len(toolIDs) > 0 {
 		infos, err := s.Tools.ToolInfos(ctx, toolIDs)
 		if err != nil {

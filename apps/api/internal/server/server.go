@@ -37,9 +37,10 @@ type Deps struct {
 	Deposits *billing.Deposits
 	// Near takes NEAR and USDC on NEAR, set in the backoffice. Vouchers
 	// discount top-ups on either chain. New fills both in from Store when unset.
-	Near     *billing.Near
-	Vouchers *billing.Vouchers
-	Payments *billing.PaymentRegistry
+	Near      *billing.Near
+	Vouchers  *billing.Vouchers
+	Payments  *billing.PaymentRegistry
+	OrgLedger *billing.OrgLedger
 	// Signatures fetches signed receipts for a provider's completions;
 	// nil uses NEAR AI's API. Tests swap in a fake.
 	Signatures func(llm.Provider) SignatureSource
@@ -91,6 +92,9 @@ func New(d Deps) *Server {
 			d.Payments.Register(billing.BaseAdapter{Deposits: d.Deposits})
 			d.Payments.Register(billing.NearAdapter{Near: d.Near})
 		}
+		if d.OrgLedger == nil {
+			d.OrgLedger = &billing.OrgLedger{DB: d.Store.DB, HoldTTL: d.Config.HoldTTL}
+		}
 	}
 	if d.Payments == nil {
 		d.Payments = billing.NewPaymentRegistry(nil, d.Ledger, d.Vouchers)
@@ -137,6 +141,7 @@ func (s *Server) routes() {
 	auth.Get("/near/challenge", s.nearChallenge)
 	auth.Post("/near", s.nearLogin)
 	auth.Post("/logout", s.logout)
+	s.oidcAuthRoutes(auth)
 
 	me := api.Group("", s.requireSession)
 	me.Get("/me", s.me)
@@ -189,6 +194,7 @@ func (s *Server) routes() {
 	me.Delete("/files/:id", s.deleteFile)
 	me.Put("/files/:id/offline", s.setFileOffline)
 
+	s.orgRoutes(me)
 	s.backofficeRoutes(me)
 	s.mountWebUI()
 }

@@ -115,6 +115,7 @@
 	// Each section keeps its own line color, as on a metro map.
 	const sections = $derived([
 		{ href: '/files', label: 'Files', line: 'var(--line-yellow)' },
+		{ href: '/org', label: 'Organizations', line: 'var(--line-blue)' },
 		{ href: '/settings', label: 'Settings', line: 'var(--line-green)' },
 		{ href: '/account', label: app.billingDisabled ? 'Account' : 'Account and credit', line: 'var(--line-red)' },
 		...(app.can('backoffice') ? [{ href: '/backoffice', label: 'Backoffice', line: 'var(--line-purple)' }] : [])
@@ -141,6 +142,20 @@
 
 		<nav id="rail" class="rail" class:open={railOpen} aria-label="Main">
 			<a class="wordmark desktop" href="/chat" onclick={() => app.newChat++}><Wordmark size={2} /></a>
+			{#if app.orgs.length > 0}
+				<label class="ws-picker">
+					<span class="sr-only">Workspace</span>
+					<select
+						value={app.activeOrgID ?? ''}
+						onchange={(e) => app.selectWorkspace(e.currentTarget.value || null)}
+					>
+						<option value="">Personal vault</option>
+						{#each app.orgs as o (o.id)}
+							<option value={o.id}>{o.name} ({o.role})</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
 			<a class="btn primary new" href="/chat" onclick={() => app.newChat++}>New chat</a>
 
 			<h2 class="sr-only">Chats</h2>
@@ -246,6 +261,17 @@
 	.new {
 		text-align: center;
 		text-decoration: none;
+	}
+	.ws-picker select {
+		width: 100%;
+		font: inherit;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		padding: 0.45rem 0.6rem;
+		border-radius: 8px;
+		border: 1px solid var(--rule);
+		background: var(--surface);
+		color: var(--paper);
 	}
 	.group {
 		margin: 0.875rem 0 0.25rem;
