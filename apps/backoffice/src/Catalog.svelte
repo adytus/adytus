@@ -194,7 +194,7 @@
 						<p class="meta"><code>{o.upstream}</code></p>
 						{#if provider !== 'ollama'}
 							<p class="meta">
-								{price(o.prompt_usd_per_mtok)} in · {price(o.completion_usd_per_mtok)} out · {tokens(o.context_tokens)}
+								{price(o.prompt_usd_per_mtok)} in / {price(o.completion_usd_per_mtok)} out / {tokens(o.context_tokens)}
 								context
 							</p>
 						{/if}

@@ -27,7 +27,7 @@
 	});
 </script>
 
-<svelte:head><title>Backoffice · Adytus</title></svelte:head>
+<svelte:head><title>Backoffice — Adytus</title></svelte:head>
 
 {#if !app.can('backoffice') || failed}
 	<div class="center">

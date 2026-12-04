@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>Security Whitepaper v1.3 · Adytus</title>
+	<title>Security Whitepaper v1.3 — Adytus</title>
 	<meta
 		name="description"
 		content="Adytus 1.3 technical whitepaper: zero-RSA XChaCha20-Poly1305 encryption, post-quantum posture, NEAR AI TEE receipt verification, and confidential computing roadmap."
@@ -21,7 +21,7 @@
 	</header>
 
 	<article class="doc">
-		<p class="eyebrow">TECHNICAL WHITEPAPER · VERSION 1.3</p>
+		<p class="eyebrow">TECHNICAL WHITEPAPER // VERSION 1.3</p>
 		<h1>Adytus Security &amp; Encryption Architecture</h1>
 		<p class="lede">
 			Your confidential data stays private and secure, even while being processed by AI. This paper documents the

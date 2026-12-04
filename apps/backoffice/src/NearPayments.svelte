@@ -411,7 +411,7 @@
 			<p class="muted">
 				Contract <code>{o.contract}</code>
 				<button class="link" type="button" onclick={() => copy(o.contract)}>{copied === o.contract ? 'Copied' : 'Copy'}</button>
-				· <a href="{explorer}/address/{o.contract}" target="_blank" rel="noopener noreferrer">NearBlocks</a>.
+				— <a href="{explorer}/address/{o.contract}" target="_blank" rel="noopener noreferrer">NearBlocks</a>.
 				Funds leave only with the contract account's own key; see the contract's README.
 			</p>
 		{/if}

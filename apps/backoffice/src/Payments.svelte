@@ -102,7 +102,7 @@
 							<tr>
 								<td>
 									<span class="email">{a.email}</span>
-									<span class="sub">{a.deposits} {a.deposits === 1 ? 'payment' : 'payments'} · last {date(a.last_deposited_at)}</span>
+									<span class="sub">{a.deposits} {a.deposits === 1 ? 'payment' : 'payments'} — last {date(a.last_deposited_at)}</span>
 								</td>
 								<td>
 									Account {a.account_number}

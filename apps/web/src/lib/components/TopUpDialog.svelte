@@ -270,10 +270,10 @@
 				: 'Pay with USDC or ETH on Base. $1 buys 1,000 tokens.'
 	);
 	const assetLabel: Record<Asset, { name: string; note: string }> = {
-		usdc: { name: 'USDC', note: 'Base · $1 each' },
-		eth: { name: 'ETH', note: 'Base · price locked 15 min' },
-		near: { name: 'NEAR', note: 'NEAR · price locked' },
-		'near-usdc': { name: 'USDC', note: 'NEAR · $1 each' }
+		usdc: { name: 'USDC', note: 'Base — $1 each' },
+		eth: { name: 'ETH', note: 'Base — price locked 15 min' },
+		near: { name: 'NEAR', note: 'NEAR — price locked' },
+		'near-usdc': { name: 'USDC', note: 'NEAR — $1 each' }
 	};
 
 	function onBackdrop(e: MouseEvent) {

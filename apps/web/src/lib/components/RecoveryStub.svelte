@@ -13,7 +13,7 @@
 
 <div class="ticket stub" role="dialog" aria-labelledby="stub-title">
 	<div class="body">
-		<p class="micro">Recovery code · keep this stub</p>
+		<p class="micro">Recovery code — keep this stub</p>
 		<h2 id="stub-title">Save your recovery code</h2>
 		<p>
 			Your chats and files are encrypted with your password. If you forget it, this code is the

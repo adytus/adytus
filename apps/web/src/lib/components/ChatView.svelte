@@ -728,7 +728,7 @@
 											{/if}
 											<a class="output-link" href={api.fileURL(f.id)} download={f.name}>
 												<span class="output-name">{f.name}</span>
-												<span class="output-meta">{bytes(f.size)} · Download</span>
+												<span class="output-meta">{bytes(f.size)} — Download</span>
 											</a>
 										</li>
 									{/each}
@@ -754,11 +754,11 @@
 							{#if receipts[m.id]}
 								{@const r = receiptSummary(receipts[m.id])}
 								<span class="signed {r.tone}" title={r.title}>
-									{r.tone === 'ok' ? '✓' : r.tone === 'bad' ? '✕' : '·'} {r.text}{#if r.short}&nbsp;<code>{r.short}</code>{/if}
+									{r.tone === 'ok' ? '✓' : r.tone === 'bad' ? '✕' : '–'} {r.text}{#if r.short}&nbsp;<code>{r.short}</code>{/if}
 								</span>
 								<a class="proof" href="/verify/{m.id}" target="_blank" rel="noopener">🔗 Proof</a>
 							{:else if pendingReceipts[m.id]}
-								<span class="signed none">· Checking receipt…</span>
+								<span class="signed none">Checking receipt…</span>
 							{/if}
 						</p>
 					</article>
@@ -801,7 +801,7 @@
 										{/if}
 										<a class="output-link" href={api.fileURL(f.id)} download={f.name}>
 											<span class="output-name">{f.name}</span>
-											<span class="output-meta">{bytes(f.size)} · Download</span>
+											<span class="output-meta">{bytes(f.size)} — Download</span>
 										</a>
 									</li>
 								{/each}

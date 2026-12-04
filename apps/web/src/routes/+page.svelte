@@ -1,557 +1,563 @@
 <script lang="ts">
+	import FooterTextLoop from '#lib/components/FooterTextLoop.svelte';
+	import HeroCollage from '#lib/components/HeroCollage.svelte';
+	import HeroEffects from '#lib/components/HeroEffects.svelte';
+	import WorkspaceFlow from '#lib/components/WorkspaceFlow.svelte';
 	import Wordmark from '#lib/components/Wordmark.svelte';
+	import displayFont from '#lib/assets/barlow-condensed-bold-latin.woff2';
+	import questionFont from '#lib/assets/instrument-serif-italic-latin.woff2';
+
+	let scrolled = $state(false);
+
+	function onScroll() {
+		scrolled = window.scrollY > 24;
+	}
 </script>
 
+<svelte:window onscroll={onScroll} />
+
 <svelte:head>
-	<title>Adytus — AI is cool. But are you sure it's safe?</title>
+	<title>Adytus — Private AI workspace</title>
+	<link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin="anonymous" />
+	<link rel="preload" href={questionFont} as="font" type="font/woff2" crossorigin="anonymous" />
 	<meta
 		name="description"
-		content="Your confidential data stays private and secure, even while being processed by AI. Zero-RSA XChaCha20-Poly1305 vault storage, verifiable NEAR AI TEE receipts, and self-hosted Ollama."
+		content="Chat with files, create documents, and inspect inference receipts on supported NEAR AI models in the Adytus workspace."
 	/>
 </svelte:head>
 
-<div class="lp">
-	<div class="grain" aria-hidden="true"></div>
-	<div class="slash slash-a" aria-hidden="true"></div>
-	<div class="slash slash-b" aria-hidden="true"></div>
-
-	<header class="nav">
-		<a class="brand" href="/" aria-label="Adytus home"><Wordmark size={1.6} /></a>
-		<nav class="links" aria-label="Primary">
-			<a href="/whitepaper">Whitepaper</a>
-			<a href="#architecture">Security</a>
-			<a href="#deploy">Self-host</a>
-			<a class="cta-sm" href="/login">Sign in</a>
+<div class="homepage">
+	<a class="skip" href="#main">Skip to content</a>
+	<header class="navbar" class:scrolled>
+		<div class="masthead frame">
+		<a class="brand" href="/" aria-label="Adytus home"><Wordmark size={1.75} /></a>
+		<nav aria-label="Primary">
+			<a href="#workspace">Workspace</a>
+			<a href="#security">Security</a>
 		</nav>
+		<a class="sign-in" href="/login">Sign in <span aria-hidden="true">↗</span></a>
+		</div>
 	</header>
 
-	<main>
-		<section class="hero">
-			<p class="kicker">ADYTUS 1.3 · PRIVATE AI WORKSPACE · NEAR AI HACKATHON FINALIST</p>
-			<h1>
-				AI IS COOL.<br />
-				<span class="outline">BUT ARE YOU SURE</span><br />
-				IT'S SAFE?
-			</h1>
-			<p class="lead">
-				Your confidential data stays private and secure, even while being processed by AI.
-				Sealed at rest with 256-bit XChaCha20-Poly1305, executed inside verifiable TEEs or your own local Ollama.
-			</p>
-			<div class="hero-actions">
-				<a class="btn-bw solid" href="/login">LAUNCH WORKSPACE →</a>
-				<a class="btn-bw ghost" href="/whitepaper">READ WHITEPAPER</a>
-			</div>
-		</section>
-
-		<div class="ticker" aria-label="Security specifications">
-			<span>ZERO RSA AT REST</span>
-			<span>XCHACHA20-POLY1305 (256-BIT)</span>
-			<span>ARGON2ID + HKDF-SHA256</span>
-			<span>NEAR AI TEE RECEIPTS</span>
-			<span>PYODIDE WASM SANDBOX</span>
-			<span>GO 1.27 PQ TLS 1.3</span>
-		</div>
-
-		<section id="architecture" class="showcase">
-			<div class="panel workspace">
-				<div class="panel-bar">
-					<span class="tag">SEALED WORKSPACE</span>
-					<span class="mono">POWERED BY NEAR AI · TEE</span>
-				</div>
-				<div class="mock-q">
-					<span class="mock-file">Q4-financial-model.xlsx</span>
-					<p>Analyze regional margin compression and build an executive deck + chart workbook.</p>
-					<small>Encrypted with per-object 256-bit DEK before storage.</small>
-				</div>
-				<div class="mock-a">
-					<p>
-						Generated a 4-sheet variance workbook with embedded margin charts and a 6-slide briefing deck in the
-						isolated Pyodide WebAssembly sandbox.
+	<main id="main">
+		<section class="hero-band" aria-labelledby="hero-title">
+			<HeroEffects />
+			<div class="hero frame">
+				<div class="hero-copy">
+					<h1 id="hero-title">
+						<span class="hero-statement">AI can help you work faster.</span>
+						<em class="hero-question">Can it keep your data secure?</em>
+					</h1>
+					<p class="lede">
+						Adytus is a private AI workspace for chatting with files, making documents, and
+						checking how your requests are handled.
 					</p>
-					<div class="mock-downloads">
-						<span class="dl-chip">Q4-margin-analysis.xlsx · 42.8 KB · Download</span>
-						<span class="dl-chip">Q4-board-deck.pptx · 118.4 KB · Download</span>
-					</div>
-					<div class="mock-receipt">
-						<span>✓ Receipt verified <code>0xb98a…e779</code></span>
-						<span>🔗 Proof</span>
+					<div class="hero-actions">
+						<a class="ghost-link" href="/whitepaper">Read whitepaper</a>
+						<a class="block-link" href="/login">Open workspace <span aria-hidden="true">↗</span></a>
 					</div>
 				</div>
-			</div>
-
-			<div class="panel proof">
-				<div class="panel-bar">
-					<span class="tag">VERIFIABLE RECEIPT</span>
-					<span class="mono">PER-CALL CRYPTOGRAPHIC CHECK</span>
+				<div class="hero-art">
+					<HeroCollage />
+					<p class="hero-credit">NEAR AI Hackathon finalist // Zero RSA at rest // Verifiable TEE</p>
 				</div>
-				<ul class="checks">
-					<li>
-						<span class="mark">✓</span>
-						<div>
-							<strong>Enclave signature valid (EIP-191)</strong>
-							<p>Recovered secp256k1 signer matches NEAR AI's reported enclave address.</p>
-						</div>
-					</li>
-					<li>
-						<span class="mark">✓</span>
-						<div>
-							<strong>Exact-byte SHA-256 hashes match</strong>
-							<p>Signed text equals the exact wire-byte SHA-256 of prompt and completion.</p>
-						</div>
-					</li>
-					<li>
-						<span class="mark">✓</span>
-						<div>
-							<strong>Signer & fresh nonce in TDX report_data</strong>
-							<p>Independent CLI verification available via <code>go run ./cmd/verify</code>.</p>
-						</div>
-					</li>
-				</ul>
-				<a class="inline-link" href="/whitepaper">Inspect full trust boundaries & PQ roadmap →</a>
 			</div>
 		</section>
 
-		<section class="pillars">
-			<article>
-				<span class="num">01</span>
-				<h2>NO RSA AT REST</h2>
-				<p>
-					Every chat, message, and S3 file receives a unique 256-bit key sealed with XChaCha20-Poly1305 and derived
-					from Argon2id—quantum-resistant symmetric encryption with zero plaintext on disk.
-				</p>
-			</article>
-			<article>
-				<span class="num">02</span>
-				<h2>ISOLATED DOCUMENT SANDBOX</h2>
-				<p>
-					Build real Excel charts, PowerPoint decks, and PDFs inside a network-less Deno + Pyodide WebAssembly
-					sandbox. Outputs are encrypted immediately and attached at the bottom of each reply.
-				</p>
-			</article>
-			<article>
-				<span class="num">03</span>
-				<h2>HONEST TRUST BOUNDARIES</h2>
-				<p>
-					Settings → Encryption status shows live Client, Server, Inference GPU, and Chat Storage posture—never
-					hiding where plaintext is processed or what each attestation check proves.
-				</p>
-			</article>
+		<section id="workspace" class="workspace">
+			<div class="workspace-inner frame">
+				<div class="workspace-intro">
+					<h2>How Adytus works.</h2>
+					<div>
+						<p>Follow a file from upload to reply on a supported NEAR AI Private TEE model.</p>
+						<a class="text-link" href="/login">Try the workspace <span aria-hidden="true">↗</span></a>
+					</div>
+				</div>
+				<WorkspaceFlow />
+			</div>
 		</section>
 
-		<section id="deploy" class="paths">
-			<div class="path-card">
-				<span class="tag">HOSTED CLOUD</span>
-				<h2>ADYTUS.AI</h2>
+		<section id="security" class="security frame">
+			<div class="section-copy">
+				<h2>See what protects your data.</h2>
 				<p>
-					Instant access to frontier open-weight models running inside NEAR AI Cloud TEEs (Intel TDX + NVIDIA
-					Confidential Computing), metered to the token with Base or NEAR top-ups.
+					Encryption and inference receipts answer different questions. Adytus gives you
+					the details of both.
 				</p>
-				<a class="btn-bw solid" href="/login">SIGN IN OR CREATE ACCOUNT</a>
+				<a class="text-link" href="/whitepaper">Read the security whitepaper <span aria-hidden="true">↗</span></a>
 			</div>
-			<div class="path-card invert">
-				<span class="tag">SELF-HOSTED</span>
-				<h2>LOCAL + OLLAMA</h2>
-				<p>
-					Run Adytus on your own Linux machine with Docker Compose and local Ollama. Keep prompts strictly on your
-					hardware with billing disabled.
-				</p>
-				<pre class="cmd">docker compose up -d
-# Connect local Ollama or NEAR AI Cloud</pre>
-				<a class="btn-bw ghost-inv" href="/whitepaper#deployment">DEPLOYMENT DETAILS</a>
-			</div>
+			<dl class="security-notes">
+				<div>
+					<dt>
+						<span class="security-icon storage-icon" aria-hidden="true"><span></span></span>
+						Stored chats and files
+					</dt>
+					<dd>Adytus encrypts chats and files before storage using XChaCha20-Poly1305.</dd>
+				</div>
+				<div>
+					<dt>
+						<span class="security-icon inference-icon" aria-hidden="true"><span></span></span>
+						Hosted inference
+					</dt>
+					<dd>
+						The Adytus server handles plaintext when it prepares a request. On supported
+						NEAR AI models, you can inspect signed receipts and the checks against the
+						request and response hashes.
+					</dd>
+				</div>
+				<div>
+					<dt>
+						<span class="security-icon status-icon" aria-hidden="true"><span></span></span>
+						Encryption status
+					</dt>
+					<dd>Settings shows what protections apply at the client, server, inference GPU, and chat storage.</dd>
+				</div>
+			</dl>
 		</section>
 	</main>
 
-	<footer class="foot">
-		<span>ADYTUS · VERSION 1.3</span>
-		<div>
+	<FooterTextLoop />
+	<footer class="footer frame">
+		<a class="brand" href="/" aria-label="Adytus home"><Wordmark size={1.35} /></a>
+		<nav aria-label="Footer">
 			<a href="/whitepaper">Whitepaper</a>
 			<a href="/login">Sign in</a>
-			<a href="/chat">Workspace</a>
-		</div>
+		</nav>
 	</footer>
 </div>
 
 <style>
-	.lp {
-		--bg: #070707;
-		--fg: #f5f5f2;
-		--dim: #a1a19a;
-		--line: #272725;
-		--card: #101010;
-		position: relative;
-		min-height: 100dvh;
-		background: var(--bg);
-		color: var(--fg);
-		overflow-x: hidden;
-		font-family: 'Inter', system-ui, -apple-system, sans-serif;
+	@font-face {
+		font-family: 'Barlow Condensed';
+		src: url('../lib/assets/barlow-condensed-bold-latin.woff2') format('woff2');
+		font-weight: 700;
+		font-display: swap;
 	}
-	.grain {
+	@font-face {
+		font-family: 'Instrument Serif';
+		src: url('../lib/assets/instrument-serif-italic-latin.woff2') format('woff2');
+		font-style: italic;
+		font-weight: 400;
+		font-display: swap;
+	}
+	.homepage {
+		--night: #111;
+		--paper: #f5f5f5;
+		--gray: #bdbdbd;
+		--rule: #505050;
+		--gutter: clamp(1.25rem, 4.4vw, 4.5rem);
+		background: var(--night);
+		color: var(--paper);
+	}
+	.homepage :focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 4px;
+	}
+	.frame {
+		max-width: 94rem;
+		margin-inline: auto;
+		padding-inline: var(--gutter);
+	}
+	.skip {
+		position: absolute;
+		z-index: 2;
+		top: 0.75rem;
+		left: var(--gutter);
+		padding: 0.6rem 1rem;
+		background: var(--paper);
+		color: var(--night);
+	}
+	.skip:not(:focus) {
+		clip-path: inset(50%);
+	}
+	.navbar {
 		position: fixed;
-		inset: 0;
-		pointer-events: none;
-		opacity: 0.06;
-		background-image: radial-gradient(#ffffff 0.75px, transparent 0.75px);
-		background-size: 4px 4px;
-		z-index: 0;
+		inset: 0 0 auto 0;
+		z-index: 20;
+		background: transparent;
+		border: 0;
+		outline: 0;
+		transition: background 220ms ease, backdrop-filter 220ms ease;
 	}
-	.slash {
-		position: fixed;
-		pointer-events: none;
-		z-index: 0;
-		border-top: 1px solid rgba(255, 255, 255, 0.12);
-		width: 160vw;
-		left: -30vw;
+	.navbar.scrolled {
+		background: rgba(8, 8, 8, 0.82);
+		backdrop-filter: blur(12px);
+		-webkit-backdrop-filter: blur(12px);
 	}
-	.slash-a {
-		top: 22vh;
-		transform: rotate(-11deg);
-	}
-	.slash-b {
-		top: 68vh;
-		transform: rotate(-11deg);
-	}
-	header,
-	main,
-	footer {
-		position: relative;
-		z-index: 1;
-		max-width: 78rem;
-		margin: 0 auto;
-		padding-left: 1.5rem;
-		padding-right: 1.5rem;
-	}
-	.nav {
-		display: flex;
+	.masthead {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
 		align-items: center;
-		justify-content: space-between;
-		padding-top: 1.25rem;
-		padding-bottom: 1.25rem;
-		border-bottom: 1px solid var(--line);
+		min-height: 4.25rem;
+		gap: 1rem;
 	}
 	.brand {
-		color: var(--fg);
+		justify-self: start;
+		display: inline-flex;
 		text-decoration: none;
 	}
-	.links {
+	nav {
 		display: flex;
 		align-items: center;
-		gap: 1.25rem;
+		gap: clamp(1rem, 2.7vw, 2.5rem);
+		font-size: 0.875rem;
+	}
+	nav a,
+	.sign-in {
+		padding-block: 0.45rem;
+		color: #fff;
+		text-decoration: none;
+		text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+	}
+	nav a:hover,
+	.sign-in:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.25em;
+	}
+	.sign-in {
+		justify-self: end;
+		display: inline-flex;
+		gap: 0.6rem;
+		align-items: center;
 		font-size: 0.875rem;
 		font-weight: 700;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
+		white-space: nowrap;
 	}
-	.links a {
-		color: var(--dim);
-		text-decoration: none;
-	}
-	.links a:hover {
-		color: var(--fg);
-	}
-	.links .cta-sm {
-		background: var(--fg);
-		color: var(--bg);
-		padding: 0.45rem 0.9rem;
-		border-radius: 2px;
+	.hero-band {
+		position: relative;
+		isolation: isolate;
+		overflow: clip;
+		background: #080808;
 	}
 	.hero {
-		padding: 4.5rem 0 3.5rem;
+		position: relative;
+		z-index: 2;
+		color: #fff;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		gap: clamp(2rem, 4.2vw, 3.5rem);
+		min-height: clamp(46rem, 100svh, 64rem);
+		padding-block: calc(4.25rem + clamp(2.25rem, 5vw, 4.25rem)) clamp(2rem, 4vw, 3.25rem);
 	}
-	.kicker {
-		margin: 0 0 1.25rem;
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.75rem;
-		letter-spacing: 0.14em;
-		color: var(--dim);
+	.hero-copy {
+		position: relative;
+		z-index: 3;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		max-width: 72rem;
+		padding: 1.25rem 2rem;
+		background: radial-gradient(
+			ellipse 78% 72% at 50% 48%,
+			rgba(6, 6, 6, 0.74) 0%,
+			rgba(6, 6, 6, 0.44) 52%,
+			transparent 82%
+		);
+	}
+	h1,
+	h2 {
+		margin: 0;
+		font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+		font-weight: 700;
 	}
 	h1 {
-		margin: 0;
-		font-size: clamp(3rem, 9.5vw, 7.5rem);
-		line-height: 0.88;
-		font-weight: 900;
-		font-stretch: 75%;
-		letter-spacing: -0.04em;
-		text-transform: uppercase;
+		color: #fff;
+		font-size: clamp(2.4rem, 5vw, 4.75rem);
+		line-height: 0.98;
+		letter-spacing: -0.025em;
+		text-wrap: balance;
+		text-shadow: 0 4px 28px rgba(0, 0, 0, 0.85);
 	}
-	.outline {
-		color: transparent;
-		-webkit-text-stroke: 2px var(--fg);
+	.hero-statement,
+	.hero-question {
+		display: block;
 	}
-	.lead {
-		margin: 1.75rem 0 0;
-		max-width: 40rem;
-		font-size: 1.125rem;
+	@media (min-width: 640px) {
+		.hero-statement,
+		.hero-question {
+			white-space: nowrap;
+		}
+	}
+	.hero-question {
+		margin-top: 0.14em;
+		color: #fff;
+		font-family: 'Instrument Serif', Georgia, serif;
+		font-size: 0.98em;
+		font-style: italic;
+		font-weight: 400;
+		line-height: 1.02;
+		letter-spacing: -0.02em;
+	}
+	.lede {
+		margin: clamp(1rem, 1.8vw, 1.4rem) 0 0;
+		max-width: 50ch;
+		text-wrap: balance;
+		color: #f0f0f0;
+		font-size: clamp(1rem, 1.18vw, 1.125rem);
+		font-weight: 450;
 		line-height: 1.55;
-		color: var(--dim);
+		text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
 	}
 	.hero-actions {
-		margin-top: 2rem;
 		display: flex;
+		align-items: center;
+		justify-content: center;
 		flex-wrap: wrap;
-		gap: 0.875rem;
+		gap: 0.75rem 1rem;
+		margin-top: 1.5rem;
 	}
-	.btn-bw {
+	.ghost-link {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		padding: 0.875rem 1.5rem;
+		min-height: 2.95rem;
+		padding: 0.625rem 1.3rem;
+		border: 1px solid rgba(255, 255, 255, 0.72);
+		border-radius: 999px;
+		background: rgba(8, 8, 8, 0.84);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+		box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+		color: #fff;
 		font-size: 0.875rem;
-		font-weight: 800;
-		letter-spacing: 0.08em;
+		font-weight: 700;
 		text-decoration: none;
-		border: 2px solid var(--fg);
-		border-radius: 2px;
-		transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease;
+		transition: background 180ms ease, border-color 180ms ease;
 	}
-	.btn-bw.solid {
-		background: var(--fg);
-		color: var(--bg);
+	.ghost-link:hover {
+		background: rgba(24, 24, 24, 0.95);
+		border-color: #fff;
 	}
-	.btn-bw.ghost {
-		background: transparent;
-		color: var(--fg);
-	}
-	.btn-bw.ghost-inv {
-		background: transparent;
-		color: var(--bg);
-		border-color: var(--bg);
-	}
-	.btn-bw:hover {
-		transform: translateY(-2px);
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.btn-bw {
-			transition: none;
-		}
-		.btn-bw:hover {
-			transform: none;
-		}
-	}
-	.ticker {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem 1.5rem;
-		padding: 0.9rem 1.1rem;
-		border-top: 2px solid var(--fg);
-		border-bottom: 1px solid var(--line);
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.75rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		color: var(--fg);
-	}
-	.showcase {
-		display: grid;
-		grid-template-columns: 1.2fr 1fr;
-		gap: 1.25rem;
-		padding: 3rem 0;
-	}
-	.panel {
-		background: var(--card);
-		border: 1px solid var(--line);
-		padding: 1.25rem;
-		display: grid;
-		gap: 1rem;
-		align-content: start;
-	}
-	.panel-bar {
-		display: flex;
-		justify-content: space-between;
+	.block-link {
+		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
-		border-bottom: 1px solid var(--line);
-		padding-bottom: 0.75rem;
-	}
-	.tag {
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.6875rem;
-		font-weight: 800;
-		letter-spacing: 0.1em;
-		padding: 0.2rem 0.5rem;
-		background: var(--fg);
-		color: var(--bg);
-	}
-	.mono {
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.75rem;
-		color: var(--dim);
-	}
-	.mock-q {
-		border: 1px solid var(--line);
-		background: #171717;
-		padding: 0.875rem 1rem;
-		display: grid;
-		gap: 0.4rem;
-	}
-	.mock-file {
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.75rem;
-		color: var(--fg);
-		text-decoration: underline;
-	}
-	.mock-q p,
-	.mock-a p {
-		margin: 0;
-		font-size: 0.9375rem;
-		line-height: 1.5;
-	}
-	.mock-q small {
-		color: var(--dim);
-		font-size: 0.75rem;
-	}
-	.mock-a {
-		display: grid;
-		gap: 0.75rem;
-	}
-	.mock-downloads {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-	.dl-chip {
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.75rem;
-		padding: 0.45rem 0.65rem;
-		border: 1px solid var(--fg);
-		background: var(--bg);
-	}
-	.mock-receipt {
-		display: flex;
 		justify-content: space-between;
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.75rem;
-		color: var(--dim);
-		padding-top: 0.5rem;
-		border-top: 1px solid var(--line);
+		gap: 0.85rem;
+		min-height: 2.95rem;
+		padding: 0.625rem 1.35rem;
+		border: 1px solid #fff;
+		border-radius: 999px;
+		background: #fff;
+		box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+		color: #090909;
+		font-size: 0.875rem;
+		font-weight: 750;
+		text-decoration: none;
+		transition: background 180ms ease, border-color 180ms ease;
 	}
-	.checks {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 0.875rem;
+	.block-link:focus-visible {
+		outline-color: #fff;
 	}
-	.checks li {
-		display: flex;
-		gap: 0.75rem;
-		align-items: start;
+	.block-link:hover {
+		background: #e2e2e2;
+		border-color: #e2e2e2;
 	}
-	.mark {
-		display: inline-grid;
-		place-items: center;
-		width: 1.35rem;
-		height: 1.35rem;
-		background: var(--fg);
-		color: var(--bg);
-		font-weight: 900;
-		font-size: 0.75rem;
-		flex: none;
-	}
-	.checks p {
-		margin: 0.2rem 0 0;
-		font-size: 0.8125rem;
-		color: var(--dim);
-		line-height: 1.45;
-	}
-	.inline-link {
-		color: var(--fg);
-		font-size: 0.8125rem;
+	.text-link {
+		width: fit-content;
+		font-size: 0.9rem;
 		font-weight: 700;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.3em;
 	}
-	.pillars {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 1.25rem;
-		padding: 1.5rem 0 3.5rem;
-		border-top: 1px solid var(--line);
+	.text-link:hover {
+		text-decoration-thickness: 2px;
 	}
-	.pillars article {
-		display: grid;
-		gap: 0.5rem;
-		align-content: start;
+	.hero-art {
+		position: relative;
+		z-index: 2;
+		width: 100%;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
 	}
-	.num {
+	.hero-credit {
+		display: inline-block;
+		margin: 1rem 0 0;
+		padding: 0.4rem 0.95rem;
+		border-radius: 999px;
+		background: rgba(8, 8, 8, 0.72);
+		border: 1px solid rgba(255, 255, 255, 0.18);
+		backdrop-filter: blur(8px);
+		-webkit-backdrop-filter: blur(8px);
+		text-align: center;
 		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.75rem;
-		color: var(--dim);
+		font-size: 0.72rem;
+		font-weight: 600;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: #f5f5f5;
 	}
-	.pillars h2,
-	.path-card h2 {
-		margin: 0;
-		font-size: 1.5rem;
-		font-weight: 900;
-		font-stretch: 80%;
+	.workspace {
+		background: var(--paper);
+		color: var(--night);
+	}
+	.security {
+		display: grid;
+		grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+		align-items: start;
+		gap: clamp(2rem, 6vw, 7rem);
+		padding-block: clamp(3rem, 8vw, 7.5rem);
+	}
+	h2 {
+		max-width: 12ch;
+		font-size: clamp(2.6rem, 5.2vw, 5.25rem);
+		line-height: 0.97;
 		letter-spacing: -0.02em;
 	}
-	.pillars p,
-	.path-card p {
-		margin: 0;
-		font-size: 0.9375rem;
+	.section-copy p {
+		max-width: 39ch;
+		margin: 1rem 0 1.5rem;
+		font-size: clamp(1rem, 1.5vw, 1.125rem);
 		line-height: 1.55;
-		color: var(--dim);
 	}
-	.paths {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 1.25rem;
-		padding-bottom: 4rem;
+	.workspace-inner {
+		padding-block: clamp(3rem, 7vw, 6.5rem);
 	}
-	.path-card {
-		border: 2px solid var(--fg);
-		padding: 2rem;
-		display: grid;
-		gap: 1rem;
-		align-content: start;
-	}
-	.path-card.invert {
-		background: var(--fg);
-		color: var(--bg);
-	}
-	.path-card.invert .tag {
-		background: var(--bg);
-		color: var(--fg);
-	}
-	.path-card.invert p {
-		color: #333330;
-	}
-	.cmd {
-		margin: 0;
-		padding: 0.75rem 0.9rem;
-		background: #111111;
-		color: #f5f5f2;
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.8125rem;
-		overflow-x: auto;
-	}
-	.foot {
+	.workspace-intro {
 		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 1rem 2rem;
+		margin-bottom: clamp(1.75rem, 4vw, 3.25rem);
+	}
+	.workspace-intro p {
+		max-width: 36ch;
+		margin: 0 0 0.75rem;
+		line-height: 1.55;
+	}
+	dl {
+		margin: 0;
+	}
+	dt {
+		font-weight: 750;
+	}
+	dd {
+		margin: 0;
+		line-height: 1.55;
+	}
+	.security p,
+	.security-notes dd {
+		color: var(--gray);
+	}
+	.security-notes > div {
+		position: relative;
+		padding: 1.05rem 0 1.15rem 3.1rem;
+		border-top: 1px solid var(--rule);
+	}
+	.security-icon {
+		position: absolute;
+		inset: 1.05rem auto auto 0;
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		aspect-ratio: 1;
+		color: var(--paper);
+	}
+	.storage-icon span {
+		position: relative;
+		width: 1.25rem;
+		height: 1.35rem;
+		border: 1px solid currentColor;
+		border-radius: 50% / 22%;
+	}
+	.storage-icon span::before,
+	.storage-icon span::after {
+		content: '';
+		position: absolute;
+		inset: 0 -1px auto;
+		height: 0.42rem;
+		border-bottom: 1px solid currentColor;
+		border-radius: 50%;
+	}
+	.storage-icon span::after {
+		top: 0.39rem;
+	}
+	.inference-icon {
+		background:
+			repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 0.24rem) center / 0.74rem 1.5rem no-repeat,
+			repeating-linear-gradient(currentColor 0 1px, transparent 1px 0.24rem) center / 1.5rem 0.74rem no-repeat;
+	}
+	.inference-icon span {
+		display: grid;
+		place-items: center;
+		width: 1.1rem;
+		aspect-ratio: 1;
+		border: 1px solid currentColor;
+		background: var(--night);
+	}
+	.inference-icon span::after {
+		content: '';
+		width: 0.42rem;
+		aspect-ratio: 1;
+		background: currentColor;
+	}
+	.status-icon span {
+		position: relative;
+		width: 1.5rem;
+		height: 1rem;
+		background: repeating-linear-gradient(0deg, transparent 0 0.2rem, currentColor 0.2rem calc(0.2rem + 1px), transparent calc(0.2rem + 1px) 0.5rem);
+	}
+	.status-icon span::before,
+	.status-icon span::after {
+		content: '';
+		position: absolute;
+		width: 0.36rem;
+		aspect-ratio: 1;
+		border: 1px solid currentColor;
+		background: var(--night);
+	}
+	.status-icon span::before {
+		top: 0.12rem;
+		left: 0.3rem;
+	}
+	.status-icon span::after {
+		top: 0.62rem;
+		right: 0.3rem;
+	}
+	.security-notes dd {
+		margin-top: 0.3rem;
+	}
+	.security-notes > div:last-child {
+		border-bottom: 1px solid var(--rule);
+	}
+	.footer {
+		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: center;
-		gap: 1rem;
-		padding-top: 1.5rem;
-		padding-bottom: 2.5rem;
-		border-top: 1px solid var(--line);
-		font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-		font-size: 0.75rem;
-		color: var(--dim);
+		gap: 0.75rem 1.5rem;
+		padding-block: 1.25rem;
 	}
-	.foot div {
-		display: flex;
-		gap: 1.25rem;
-	}
-	.foot a {
-		color: var(--fg);
-		text-decoration: none;
-	}
-	@media (max-width: 860px) {
-		.showcase,
-		.pillars,
-		.paths {
-			grid-template-columns: 1fr;
+	@media (max-width: 820px) {
+		.security {
+			grid-template-columns: minmax(0, 1fr);
 		}
-		.links a:not(.cta-sm) {
-			display: none;
+		.hero {
+			min-height: auto;
+			padding-block: calc(4.75rem + 1.5rem) 2rem;
+		}
+		h1 {
+			font-size: clamp(2.5rem, 11vw, 4rem);
+		}
+		.hero-art {
+			width: calc(100% + var(--gutter) * 2);
+			margin-inline: calc(var(--gutter) * -1);
+		}
+	}
+	@media (max-width: 470px) {
+		.masthead {
+			grid-template-columns: 1fr auto;
+			padding-block: 0.85rem 0.25rem;
+			gap: 0.35rem 1rem;
+		}
+		.masthead nav {
+			grid-column: 1 / -1;
+			grid-row: 2;
 		}
 	}
 </style>

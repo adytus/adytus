@@ -29,7 +29,7 @@
 	const when = (s?: string) => (s ? new Date(s).toLocaleString() : '');
 </script>
 
-<svelte:head><title>Proof · adytus</title></svelte:head>
+<svelte:head><title>Proof — adytus</title></svelte:head>
 
 <main>
 	<header>
@@ -59,7 +59,7 @@
 		{#each result.receipts as r (r.seq)}
 			<section class="call">
 				<h2>
-					{result.receipts.length > 1 ? `Model call ${r.seq + 1} · ` : ''}<code>{r.model}</code>
+					{result.receipts.length > 1 ? `Model call ${r.seq + 1} — ` : ''}<code>{r.model}</code>
 				</h2>
 				<ul class="checks">
 					{#each rows(r) as [name, c] (name)}
@@ -78,7 +78,7 @@
 					<dd>{when(r.created_at)}</dd>
 					{#if r.checks.report_fetched_at}
 						<dt>Attestation fetched</dt>
-						<dd>{when(r.checks.report_fetched_at)} · nonce <code>{r.checks.report_nonce?.slice(0, 16)}…</code></dd>
+						<dd>{when(r.checks.report_fetched_at)} — nonce <code>{r.checks.report_nonce?.slice(0, 16)}…</code></dd>
 					{/if}
 				</dl>
 				<details>

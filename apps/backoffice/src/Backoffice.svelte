@@ -282,13 +282,13 @@
 								{#if m.description}<p class="meta">{m.description}</p>{/if}
 								<p class="meta">
 									<code>{m.id}</code> → {providerName[m.provider]} <code>{m.upstream}</code>
-									{#if m.identity}· rebranded{/if}
+									{#if m.identity}/ rebranded{/if}
 								</p>
 								<p class="meta">
-									{price(m.prompt_usd_per_mtok)} in · {price(m.completion_usd_per_mtok)} out ·
-									{tokens(m.context_tokens)} context · {tokens(m.max_output_tokens)} max reply
-									{#if m.vision}· vision{/if}
-									{#if m.tools}· tools{/if}
+									{price(m.prompt_usd_per_mtok)} in / {price(m.completion_usd_per_mtok)} out /
+									{tokens(m.context_tokens)} context / {tokens(m.max_output_tokens)} max reply
+									{#if m.vision}/ vision{/if}
+									{#if m.tools}/ tools{/if}
 								</p>
 							</div>
 							<div class="actions">

@@ -89,7 +89,7 @@
 			<p class="muted">Checking deployment security posture…</p>
 		{:else}
 			<p class="muted">
-				Active cipher: <strong>{security.cipher}</strong> · KDF: <strong>{security.kdf}</strong> ·
+				Active cipher: <strong>{security.cipher}</strong> / KDF: <strong>{security.kdf}</strong> /
 				Deployment: <code>{security.deployment}</code>
 			</p>
 			<ul class="sec-grid">
