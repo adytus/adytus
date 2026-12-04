@@ -26,6 +26,17 @@ const (
 
 var ErrDecrypt = errors.New("crypto: decryption failed")
 
+// CiphertextFormat is stored alongside a ciphertext. Existing fields without
+// format metadata use FormatLegacy.
+type CiphertextFormat uint8
+
+const (
+	FormatLegacy CiphertextFormat = 0
+	// FormatV1XChaCha20Poly1305 uses the legacy body with a format-specific
+	// authenticated context.
+	FormatV1XChaCha20Poly1305 CiphertextFormat = 1
+)
+
 // KDFParams are stored per user so they can be raised later without breaking
 // existing accounts.
 type KDFParams struct {
@@ -80,6 +91,22 @@ func Seal(key, plaintext, aad []byte) ([]byte, error) {
 }
 
 func Open(key, sealed, aad []byte) ([]byte, error) {
+	return OpenWithFormat(FormatLegacy, key, sealed, aad)
+}
+
+// OpenWithFormat selects the decoder using explicit storage metadata.
+// Authentication failure never retries another format.
+func OpenWithFormat(format CiphertextFormat, key, sealed, aad []byte) ([]byte, error) {
+	switch format {
+	case FormatLegacy:
+	case FormatV1XChaCha20Poly1305:
+		// The domain string and format byte precede the caller's context.
+		context := append([]byte("adytus:ciphertext\x00"), byte(format))
+		aad = append(context, aad...)
+	default:
+		return nil, ErrDecrypt
+	}
+
 	aead, err := chacha20poly1305.NewX(key)
 	if err != nil {
 		return nil, err

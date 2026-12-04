@@ -1,0 +1,68 @@
+{
+  "sfx": [
+    {
+      "file": "typing.mp3",
+      "title": "Mechanical Keyboard Typing (Treble Version)",
+      "author": "stu556",
+      "license": "CC0",
+      "url": "https://freesound.org/s/450282/",
+      "bytes": 1957440
+    },
+    {
+      "file": "unlock.mp3",
+      "title": "Success Chime",
+      "author": "Qvantor",
+      "license": "CC0",
+      "url": "https://freesound.org/s/878601/",
+      "bytes": 13272
+    },
+    {
+      "file": "paper-slide.mp3",
+      "title": "Paper Cup Hollow Slide Scissor Snips",
+      "author": "Veridiansunrise",
+      "license": "CC0",
+      "url": "https://freesound.org/s/157883/",
+      "bytes": 586296
+    },
+    {
+      "file": "whoosh.mp3",
+      "title": "Whoosh_StutterMuted_ER_SFX_14.wav",
+      "author": "Alex_hears_things",
+      "license": "CC0",
+      "url": "https://freesound.org/s/521052/",
+      "bytes": 40848
+    },
+    {
+      "file": "vault-door.mp3",
+      "title": "Metal Door Opening &amp; Closing Horror Sound (1).wav",
+      "author": "iammokhtari",
+      "license": "CC0",
+      "url": "https://freesound.org/s/529721/",
+      "bytes": 225648
+    },
+    {
+      "file": "receipt-printer.mp3",
+      "title": "epson receipt printer7",
+      "author": "azumarill",
+      "license": "CC0",
+      "url": "https://freesound.org/s/345057/",
+      "bytes": 50832
+    },
+    {
+      "file": "check-tick.mp3",
+      "title": "SFX UI Button Click",
+      "author": "suntemple",
+      "license": "CC0",
+      "url": "https://freesound.org/s/253168/",
+      "bytes": 2163
+    }
+  ],
+  "bgm": {
+    "file": "bgm.mp3",
+    "title": "Vexento - Occupy",
+    "author": "Free Library - NoCopyrightMusic",
+    "license": "YouTube Audio Library",
+    "url": "https://archive.org/details/soundcloud-379449542",
+    "bytes": 9006112
+  }
+}
