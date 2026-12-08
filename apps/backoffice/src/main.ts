@@ -1,9 +1,16 @@
 import { mount as mountApp, unmount } from 'svelte';
+import type { Readable } from 'svelte/store';
 import Backoffice from './Backoffice.svelte';
 
-// mount renders the backoffice into target and returns its teardown. The web
-// app calls it after importing this module from the API.
-export function mount(target: HTMLElement): () => void {
-	const app = mountApp(Backoffice, { target });
+export type ConsoleProps = {
+	location: Readable<URL>;
+	email: string;
+	billingDisabled: boolean;
+	navigate: (href: string, options?: { noScroll?: boolean; keepFocus?: boolean; replaceState?: boolean }) => Promise<void>;
+	checkAccess: () => void;
+};
+
+export function mount(target: HTMLElement, props: ConsoleProps): () => void {
+	const app = mountApp(Backoffice, { target, props });
 	return () => void unmount(app);
 }

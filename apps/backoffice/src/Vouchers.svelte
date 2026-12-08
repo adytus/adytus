@@ -1,19 +1,36 @@
 <script lang="ts">
-	import Alert from '../../web/src/lib/components/Alert.svelte';
-	import { api, type VoucherList } from './api.ts';
+	import { onDestroy } from 'svelte';
+	import { api, type Voucher, type VoucherList } from './api.ts';
+	import { count, href, usd, utcTime } from './navigation.ts';
+	import type { ConsoleProps } from './main.ts';
+	import PageState from './PageState.svelte';
 
-	let data = $state<VoucherList | null>(null);
+	let { creating, navigate }: { creating: boolean; navigate: ConsoleProps['navigate'] } = $props();
+	let data = $state<VoucherList>();
 	let busy = $state(false);
 	let error = $state('');
 	let code = $state('');
 	let percent = $state(50);
 	let expires = $state('');
+	let search = $state('');
+	let status = $state('');
+	let now = $state(Date.now());
+	let disposed = false;
+	onDestroy(() => { disposed = true; });
+	function voucherStatus(voucher: Voucher) {
+		if (voucher.ended_at) return 'Ended';
+		return new Date(voucher.expires_at).getTime() > now ? 'Active' : 'Expired';
+	}
+	const rows = $derived((data?.vouchers ?? []).filter((voucher) =>
+		(!status || voucherStatus(voucher) === status) && voucher.code.toLowerCase().includes(search.trim().toLowerCase())
+	));
 
 	async function run(fn: () => Promise<VoucherList>) {
 		busy = true;
 		error = '';
 		try {
 			data = await fn();
+			now = Date.now();
 			return true;
 		} catch (err) {
 			error = (err as Error).message;
@@ -22,169 +39,69 @@
 			busy = false;
 		}
 	}
-
 	$effect(() => {
 		void run(api.vouchers);
+		const timer = setInterval(() => { now = Date.now(); }, 15_000);
+		return () => clearInterval(timer);
 	});
 
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
 		const done = await run(() => api.createVoucher(code, percent, new Date(expires).toISOString()));
-		if (done) code = '';
+		if (done) {
+			code = '';
+			percent = 50;
+			expires = '';
+			if (!disposed && creating) await navigate(href('/vouchers'));
+		}
 	}
 
-	function end(id: string, name: string) {
-		if (!confirm(`End ${name} now? Payments already on their way keep the discount for 30 minutes.`)) return;
-		void run(() => api.endVoucher(id));
+	function end(voucher: Voucher) {
+		if (confirm(`End ${voucher.code} now? Payments already on their way keep the discount for 30 minutes.`)) {
+			void run(() => api.endVoucher(voucher.id));
+		}
 	}
-
-	const usd = (micros: number) =>
-		`$${(micros / 1_000_000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-	const date = (s: string) =>
-		new Date(s).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-	const running = (s: string) => new Date(s).getTime() > Date.now();
 </script>
 
-<section aria-labelledby="vouchers-h">
-	<h2 id="vouchers-h">Vouchers</h2>
-	<p class="muted">
-		Public codes for the Add tokens dialog. Any account can use a running code on every top-up until
-		it expires. At 50% off a user pays $10 and gets $20 of tokens, so check that model prices are
-		high enough to cover the discount.
-	</p>
-
-	{#if error}<Alert title="Not saved" ondismiss={() => (error = '')}><p>{error}</p></Alert>{/if}
-
-	{#if data && !data.enabled}
-		<Alert tone="info" title="Crypto payments are off">
-			<p>Vouchers apply to crypto top-ups. Set BASE_RPC_URL and BASE_XPUB on the server to turn them on.</p>
-		</Alert>
-	{:else if data}
-		<form onsubmit={create}>
-			<label>
-				Code
-				<input required minlength="3" maxlength="32" pattern="[A-Za-z0-9_\-]+" spellcheck="false" placeholder="SOCIAL50" bind:value={code} />
-			</label>
-			<label>
-				Percent off
-				<input required type="number" min="1" max="90" step="1" bind:value={percent} />
-			</label>
-			<label>
-				Expires
-				<input required type="datetime-local" bind:value={expires} />
-			</label>
-			<button class="btn primary" disabled={busy}>Create</button>
-		</form>
-
-		{#if data.vouchers.length === 0}
-			<p class="muted">No vouchers yet.</p>
+{#if error && data}<div class="console-panel console-notice" role="alert">{error}</div>{/if}
+<PageState loading={!data} error={data ? '' : error} retry={() => void run(api.vouchers)}>
+	{#if data}
+		{#if !data.enabled}
+			<p class="console-panel console-notice">Vouchers apply to crypto top-ups. Enable a voucher-compatible payment method to manage them.</p>
+		{:else if creating}
+			<a class="console-back" href={href('/vouchers')}>← Vouchers</a>
+			<section class="console-panel">
+				<h2>New voucher</h2>
+				<form class="console-toolbar" onsubmit={create}>
+					<label class="console-select">Code<input required minlength="3" maxlength="32" pattern="[A-Za-z0-9_\-]+" spellcheck="false" placeholder="LAUNCH50" bind:value={code} /></label>
+					<label class="console-select">Percent off<input required type="number" min="1" max="90" step="1" bind:value={percent} /></label>
+					<label class="console-select">Expires (local time)<input required type="datetime-local" bind:value={expires} /></label>
+					<button class="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create voucher'}</button>
+				</form>
+			</section>
 		{:else}
-			<div class="table-wrap">
-				<table>
-					<thead>
-						<tr>
-							<th scope="col">Code</th>
-							<th scope="col" class="num">Off</th>
-							<th scope="col">Expires</th>
-							<th scope="col" class="num">Top-ups</th>
-							<th scope="col" class="num">Paid</th>
-							<th scope="col" class="num">Bonus given</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each data.vouchers as v (v.id)}
-							<tr class:off={!running(v.expires_at)}>
-								<td><code>{v.code}</code></td>
-								<td class="num">{v.percent}%</td>
-								<td>{running(v.expires_at) ? date(v.expires_at) : `Ended ${date(v.expires_at)}`}</td>
-								<td class="num">{v.uses}</td>
-								<td class="num">{usd(v.paid_micros)}</td>
-								<td class="num">{usd(v.bonus_micros)}</td>
-								<td>
-									{#if running(v.expires_at)}
-										<button class="btn danger" disabled={busy} onclick={() => end(v.id, v.code)}>End now</button>
-									{/if}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+			<div class="console-row"><p class="console-muted">Manage public discounts on crypto top-ups.</p><a class="btn primary" href={href('/vouchers/new')}>Create voucher</a></div>
+			<section class="console-panel" aria-label="Voucher codes">
+				<div class="console-toolbar">
+					<label class="console-select">Code<input type="search" placeholder="Search vouchers" bind:value={search} /></label>
+					<label class="console-select">Status<select bind:value={status}><option value="">All statuses</option><option>Active</option><option>Ended</option><option>Expired</option></select></label>
+				</div>
+				{#if rows.length === 0}<p class="console-muted">No matching vouchers.</p>{:else}
+					<div class="console-table">
+						<table>
+							<thead><tr><th scope="col">Code</th><th scope="col">Status</th><th scope="col" class="num">Discount</th><th scope="col">Expires (UTC)</th><th scope="col" class="num">Top-ups</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Bonus given</th><th scope="col">Actions</th></tr></thead>
+							<tbody>{#each rows as voucher (voucher.id)}
+								{@const statusText = voucherStatus(voucher)}
+								<tr>
+									<th scope="row"><code>{voucher.code}</code></th><td><span class="console-status" class:accent={statusText === 'Active'}>{statusText}</span></td>
+									<td class="num">{voucher.percent}%</td><td>{utcTime(voucher.expires_at)}</td><td class="num">{count(voucher.uses)}</td><td class="num">{usd(voucher.paid_micros)}</td><td class="num">{usd(voucher.bonus_micros)}</td>
+									<td>{#if statusText === 'Active'}<button class="btn danger" disabled={busy} onclick={() => end(voucher)}>End now</button>{/if}</td>
+								</tr>
+							{/each}</tbody>
+						</table>
+					</div>
+				{/if}
+			</section>
 		{/if}
-	{:else if !error}
-		<p class="muted">Loading…</p>
 	{/if}
-</section>
-
-<style>
-	section {
-		display: grid;
-		gap: 1rem;
-	}
-	h2 {
-		margin: 0;
-		font-size: 1.375rem;
-		font-weight: 800;
-		font-stretch: 85%;
-	}
-	.muted {
-		color: var(--muted);
-		margin: 0;
-		line-height: 1.5;
-		max-width: 65ch;
-	}
-	form {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: 0.75rem;
-	}
-	label {
-		display: grid;
-		gap: 0.25rem;
-		font-size: 0.8125rem;
-		font-weight: 600;
-		color: var(--muted);
-	}
-	input {
-		padding: 0.5rem 0.625rem;
-		font: inherit;
-		font-size: 0.875rem;
-	}
-	input[type='number'] {
-		width: 6rem;
-	}
-	.table-wrap {
-		overflow-x: auto;
-	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.875rem;
-		font-variant-numeric: tabular-nums;
-	}
-	th {
-		text-align: left;
-		font-weight: 600;
-		color: var(--muted);
-		padding: 0.5rem 0.75rem 0.5rem 0;
-		border-bottom: 2px solid var(--rule);
-		white-space: nowrap;
-	}
-	td {
-		padding: 0.6rem 0.75rem 0.6rem 0;
-		border-bottom: 1px solid var(--rule);
-		white-space: nowrap;
-	}
-	.num {
-		text-align: right;
-	}
-	.off {
-		color: var(--muted);
-	}
-	code {
-		font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-		font-weight: 700;
-	}
-</style>
+</PageState>

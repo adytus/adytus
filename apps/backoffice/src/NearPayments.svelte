@@ -5,6 +5,8 @@
 	// NEAR payments: every setting lives in the database and is edited here.
 	// Money is shown in dollars and stored in micro-USD.
 
+	let { settings = false }: { settings?: boolean } = $props();
+
 	let data = $state<NearState | null>(null);
 	let form = $state<NearSettings | null>(null);
 	let loading = $state(false);
@@ -168,7 +170,7 @@
 
 <section aria-labelledby="near-h">
 	<div class="row">
-		<h2 id="near-h">NEAR</h2>
+		<h2 id="near-h">{settings ? 'NEAR settings' : 'NEAR activity'}</h2>
 		<button class="btn" disabled={loading} onclick={load}>{loading ? 'Reading the chain…' : 'Refresh'}</button>
 	</div>
 	<p class="muted">
@@ -183,6 +185,7 @@
 		<p class="muted">Loading…</p>
 	{:else if data && form}
 		{@const o = data.overview}
+		{#if settings}
 		<div class="status" class:on={data.settings.enabled}>
 			<div>
 				<strong>{data.settings.enabled ? 'On' : 'Off'}</strong>
@@ -228,7 +231,7 @@
 			</button>
 		</div>
 
-		{#if o.contract}
+		{:else if o.contract}
 			<dl class="stats">
 				<div>
 					<dt>NEAR on the contract</dt>
@@ -249,6 +252,7 @@
 			{#if o.balance_error}<p class="err">Could not read the contract: {o.balance_error}</p>{/if}
 		{/if}
 
+		{#if settings}
 		<form class="settings" onsubmit={save}>
 			<fieldset>
 				<legend>Chain</legend>
@@ -366,7 +370,7 @@
 			</div>
 		</form>
 
-		{#if o.recent.length > 0}
+		{:else if o.recent.length > 0}
 			<h3>Latest payments</h3>
 			<div class="table-wrap">
 				<table>

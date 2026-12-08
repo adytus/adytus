@@ -1,665 +1,241 @@
 <script lang="ts">
-	import Alert from '../../web/src/lib/components/Alert.svelte';
-	import ModelIcon from '../../web/src/lib/components/ModelIcon.svelte';
-	import { api, providerName, type AdminModel, type State, type UserUsage } from './api.ts';
-	import ProviderCard from './ProviderCard.svelte';
-	import ModelForm from './ModelForm.svelte';
-	import Catalog from './Catalog.svelte';
+	import { onMount } from 'svelte';
+	import type { ConsoleProps } from './main.ts';
+	import { href, root } from './navigation.ts';
+	import Overview from './Overview.svelte';
+	import Users from './Users.svelte';
+	import UserDetail from './UserDetail.svelte';
+	import Models from './Models.svelte';
 	import Payments from './Payments.svelte';
 	import NearPayments from './NearPayments.svelte';
 	import Vouchers from './Vouchers.svelte';
-	import UserManage from './UserManage.svelte';
 
-	let st = $state<State | null>(null);
-	let error = $state('');
-	let busy = $state('');
-	// Upstream model names each provider offered when last tested.
+	let { location, email, billingDisabled, navigate, checkAccess }: ConsoleProps = $props();
 	let offered = $state<Record<string, string[]>>({});
-	// The model being edited; a model without an id in the list is new.
-	let editing = $state<AdminModel | null>(null);
-	let browsing = $state(false);
-	let filter = $state('');
-	let tab = $state<'models' | 'users' | 'payments' | 'vouchers'>('models');
-	let users = $state<UserUsage[] | null>(null);
-	let usersBusy = $state(false);
-	let usersError = $state('');
-	// The user whose credit and cap panel is open.
-	let managing = $state('');
+	let navOpen = $state(false);
+	let menuButton: HTMLButtonElement;
 
-	$effect(() => {
-		api.state().then(
-			(s) => (st = s),
-			(err) => (error = err.message)
-		);
-	});
+	const groups = [
+		{ name: 'Workspace', items: [{ path: '', label: 'Overview', mark: '▦' }, { path: 'users', label: 'Users', mark: '◎' }] },
+		{ name: 'Platform', items: [{ path: 'models', label: 'Models', mark: '◇' }, { path: 'providers', label: 'Providers', mark: '▤' }] },
+		{ name: 'Billing', items: [{ path: 'payments', label: 'Payments', mark: '▱' }, { path: 'vouchers', label: 'Vouchers', mark: '◇' }] }
+	];
 
-	async function loadUsers() {
-		usersBusy = true;
-		usersError = '';
-		try {
-			users = (await api.users()).users;
-		} catch (err) {
-			usersError = (err as Error).message;
-		} finally {
-			usersBusy = false;
+	const parts = $derived($location.pathname.slice(root.length).split('/').filter(Boolean).map((part) => {
+		try { return decodeURIComponent(part); } catch { return part; }
+	}));
+	const section = $derived(parts[0] ?? '');
+	const sub = $derived(parts.slice(1));
+	const query = $derived($location.searchParams);
+	const payment = $derived(sub.join('/'));
+	const valid = $derived(
+		(section === '' && sub.length === 0) ||
+		(section === 'users' && sub.length <= 1) ||
+		section === 'models' ||
+		(section === 'providers' && sub.length === 0) ||
+		(section === 'payments' && ['', 'base', 'near', 'near/settings'].includes(payment)) ||
+		(section === 'vouchers' && (sub.length === 0 || sub.join('/') === 'new'))
+	);
+	const title = $derived.by(() => {
+		if (!valid) return 'Page not found';
+		if (section === 'users' && sub.length) return 'Account details';
+		if (section === 'models') {
+			if (sub[0] === 'catalog') return 'Model catalog';
+			if (sub[0] === 'new') return 'Add model';
+			if (sub[0] === 'edit') return 'Edit model';
 		}
-	}
+		return groups.flatMap((group) => group.items).find((item) => item.path === section)?.label ?? 'Overview';
+	});
+	$effect(() => { void $location.pathname; navOpen = false; });
 
-	$effect(() => {
-		if (tab === 'users' && users === null && !usersBusy && !usersError) void loadUsers();
+	onMount(() => {
+		window.addEventListener('backoffice:check-access', checkAccess);
+		return () => window.removeEventListener('backoffice:check-access', checkAccess);
 	});
 
-	async function run(key: string, fn: () => Promise<State>) {
-		error = '';
-		busy = key;
-		try {
-			st = await fn();
-			return true;
-		} catch (err) {
-			error = (err as Error).message;
-			return false;
-		} finally {
-			busy = '';
-		}
+	function closeNav() {
+		navOpen = false;
+		menuButton?.focus();
 	}
-
-	const blank = (): AdminModel => ({
-		id: '',
-		provider: 'openrouter',
-		upstream: '',
-		name: '',
-		description: '',
-		identity: '',
-		prompt_usd_per_mtok: 0,
-		completion_usd_per_mtok: 0,
-		context_tokens: 128000,
-		max_output_tokens: 4096,
-		vision: false,
-		tools: true,
-		icon: { code: '', color: '#1e5bff', shape: 'circle' },
-		enabled: true,
-		default: false
-	});
-
-	const isNew = $derived(editing !== null && !st?.models.some((m) => m.id === editing!.id));
-
-	async function save(m: AdminModel) {
-		if (await run('save', () => api.putModel(m))) editing = null;
-	}
-
-	const add = (m: AdminModel) => run(`add:${m.id}`, () => api.putModel(m));
-
-	const toggle = (m: AdminModel) => run(`en:${m.id}`, () => api.putModel({ ...m, enabled: !m.enabled }));
-
-	const listed = $derived.by(() => {
-		const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-		return (st?.models ?? []).filter((m) =>
-			words.every((w) => `${m.name} ${m.id} ${m.upstream}`.toLowerCase().includes(w))
-		);
-	});
-	const enabledCount = $derived(st?.models.filter((m) => m.enabled).length ?? 0);
-	const enabledModels = $derived((st?.models ?? []).filter((m) => m.enabled));
-	const selfID = $derived(users?.find((u) => u.is_self)?.id ?? '');
-
-	// Single model mode: offer one model to everyone, or all of them again.
-	async function toggleSingle() {
-		if (!st) return;
-		if (st.single) {
-			await run('single', () => api.setSingle(''));
-			return;
-		}
-		const pick = st.models.find((m) => m.default && m.enabled) ?? enabledModels[0];
-		if (pick) await run('single', () => api.setSingle(pick.id));
-	}
-	const setSingle = (id: string) => run('single', () => api.setSingle(id));
-
-	function remove(m: AdminModel) {
-		if (!confirm(`Delete ${m.name || m.id}? Chats on it can't continue until they switch model. Disabling it is undoable.`)) return;
-		run(`del:${m.id}`, () => api.deleteModel(m.id));
-	}
-
-	const price = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
-	const tokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}K` : `${n}`);
-	const count = (n: number) => n.toLocaleString();
-	const usd = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`;
-	const joined = (s: string) => new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 </script>
 
-<div class="page">
-	<header>
-		<h1>Backoffice</h1>
-		<p class="muted">
-			Server-wide settings: which models everyone can pick, and the keys the server uses to reach
-			them. Changes apply to the next message sent. Nothing here opens anyone's chats or files.
-		</p>
-	</header>
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && navOpen) closeNav(); }} />
 
-	{#if error}
-		<Alert title="Not saved" ondismiss={() => (error = '')}><p>{error}</p></Alert>
-	{/if}
-
-	{#if !st}
-		{#if !error}<p class="muted">Loading…</p>{/if}
-	{:else}
-		<nav class="menu" aria-label="Backoffice sections">
-			<button type="button" aria-current={tab === 'models' ? 'page' : undefined} onclick={() => (tab = 'models')}>
-				Models
-			</button>
-			<button type="button" aria-current={tab === 'users' ? 'page' : undefined} onclick={() => (tab = 'users')}>
-				Users
-			</button>
-			<button type="button" aria-current={tab === 'payments' ? 'page' : undefined} onclick={() => (tab = 'payments')}>
-				Payments
-			</button>
-			<button type="button" aria-current={tab === 'vouchers' ? 'page' : undefined} onclick={() => (tab = 'vouchers')}>
-				Vouchers
-			</button>
+<div class="backoffice-console">
+	<a class="skip" href="#console-main">Skip to content</a>
+	<aside class="rail" id="console-nav" class:open={navOpen}>
+		<a class="brand" href={href()}><span aria-hidden="true">A</span><div><strong>Adytus</strong><small>Backoffice</small></div></a>
+		<nav aria-label="Backoffice navigation">
+			{#each groups as group}
+				<div class="nav-group">
+					<p>{group.name}</p>
+					{#each group.items as item}
+						<a href={href(item.path ? '/' + item.path : '')} aria-current={section === item.path ? 'page' : undefined} onclick={() => { navOpen = false; }}>
+							<span aria-hidden="true">{item.mark}</span>{item.label}
+						</a>
+					{/each}
+				</div>
+			{/each}
 		</nav>
+		<a class="rail-return" href="/chat">← Back to chat</a>
+	</aside>
 
-		{#if tab === 'models'}
-		<section aria-labelledby="single-h">
-			<div class="row">
-				<h2 id="single-h">Single model mode</h2>
-				<div class="single-actions">
-					{#if st.single}
-						<select
-							value={st.single}
-							disabled={busy !== ''}
-							aria-label="The model users are offered"
-							onchange={(e) => setSingle(e.currentTarget.value)}
-						>
-							{#each enabledModels as m (m.id)}<option value={m.id}>{m.name || m.id}</option>{/each}
-						</select>
-					{/if}
-					<button
-						class="switch"
-						role="switch"
-						aria-checked={st.single !== ''}
-						aria-label="Offer a single model to users"
-						title={st.single ? 'Offered alone; click to offer every enabled model' : 'Click to offer one model only'}
-						disabled={busy !== '' || enabledModels.length === 0}
-						onclick={toggleSingle}
-					>
-						<span class="knob"></span>
-					</button>
-				</div>
+	<div class="workspace">
+		<header class="console-top">
+			<div class="console-inline">
+				<button type="button" class="btn menu-toggle" bind:this={menuButton} aria-expanded={navOpen} aria-controls="console-nav" onclick={() => { navOpen = !navOpen; }}>{navOpen ? 'Close menu' : 'Menu'}</button>
+				<h1>{title}</h1>
 			</div>
-			<p class="muted">
-				Everyone gets this one model: the picker disappears, new chats open on it and older chats
-				move to it on their next message. It's also the default. Off offers every enabled model.
-			</p>
-		</section>
+			<span class="console-identity" title={email}>{email}</span>
+		</header>
 
-		<section aria-labelledby="prov-h">
-			<h2 id="prov-h">Providers</h2>
-			<p class="muted">
-				Pick each provider's endpoint from the list or enter a custom URL. Keys are sealed with the
-				server key and never sent back; only their last four characters are shown. Every OpenRouter
-				request is restricted to zero-data-retention providers; NEAR AI's private models run inside
-				TEEs, so not even the host can read prompts.
-			</p>
-			<div class="providers">
-				{#each st.providers as p (p.id)}
-					<ProviderCard
-						provider={p}
-						models={st.models.filter((m) => m.provider === p.id && m.enabled).length}
-						busy={busy === `prov:${p.id}`}
-						onsave={(url, key) => run(`prov:${p.id}`, () => api.putProvider(p.id, url, key))}
-						ontested={(ids) => (offered[p.id] = ids)}
-					/>
-				{/each}
-			</div>
-		</section>
-
-		<section aria-labelledby="models-h">
-			<div class="row">
-				<h2 id="models-h">Models</h2>
-				<div class="actions">
-					<button class="btn" disabled={editing !== null} onclick={() => (editing = blank())}>Add manually</button>
-					<button class="btn primary" disabled={browsing} onclick={() => (browsing = true)}>Browse models</button>
-				</div>
-			</div>
-			<p class="muted">
-				The whitelist users pick from. Prices are what users are charged, in USD per million tokens;
-				OpenRouter's reported cost is billed instead when it sends one.
-			</p>
-
-			{#if browsing}
-				<Catalog models={st.models} {busy} onadd={add} onclose={() => (browsing = false)} />
+		<main class="console-content" id="console-main" tabindex="-1">
+			{#if valid && billingDisabled && (section === '' || section === 'users')}
+				<p class="console-panel coverage">Billing is disabled. Usage reports include existing ledger activity only. Unbilled inference is not recorded.</p>
 			{/if}
-
-			{#if st.models.length > 0}
-				<div class="row">
-					<input class="filter" type="search" placeholder="Filter your models" bind:value={filter} spellcheck="false" />
-					<span class="count">{enabledCount} of {st.models.length} offered</span>
-				</div>
-			{/if}
-
-			{#if editing && isNew}
-				<ModelForm
-					model={editing}
-					isNew
-					offered={offered}
-					saving={busy === 'save'}
-					onsave={save}
-					oncancel={() => (editing = null)}
-				/>
-			{/if}
-
-			<ul class="models">
-				{#each listed as m (m.id)}
-					{#if editing && !isNew && editing.id === m.id}
-						<li>
-							<ModelForm
-								model={editing}
-								offered={offered}
-								saving={busy === 'save'}
-								onsave={save}
-								oncancel={() => (editing = null)}
-							/>
-						</li>
-					{:else}
-						<li class="model" class:off={!m.enabled}>
-							<button
-								class="switch"
-								role="switch"
-								aria-checked={m.enabled}
-								aria-label="Offer {m.name || m.id} to users"
-								title={m.enabled ? 'Offered to users; click to disable' : 'Disabled; click to offer it'}
-								disabled={busy !== ''}
-								onclick={() => toggle(m)}
-							>
-								<span class="knob"></span>
-							</button>
-							<ModelIcon icon={m.icon} size={2} />
-							<div class="about">
-								<p class="name">
-									{m.name || m.id}
-									{#if m.default}<span class="tag default">Default</span>{/if}
-									{#if st.single === m.id}<span class="tag single">Only model</span>{/if}
-									{#if !m.enabled}<span class="tag">Disabled</span>{/if}
-								</p>
-								{#if m.description}<p class="meta">{m.description}</p>{/if}
-								<p class="meta">
-									<code>{m.id}</code> → {providerName[m.provider]} <code>{m.upstream}</code>
-									{#if m.identity}/ rebranded{/if}
-								</p>
-								<p class="meta">
-									{price(m.prompt_usd_per_mtok)} in / {price(m.completion_usd_per_mtok)} out /
-									{tokens(m.context_tokens)} context / {tokens(m.max_output_tokens)} max reply
-									{#if m.vision}/ vision{/if}
-									{#if m.tools}/ tools{/if}
-								</p>
-							</div>
-							<div class="actions">
-								{#if !st.single && m.enabled && !m.default}
-									<button class="btn" disabled={busy !== ''} onclick={() => run('default', () => api.setDefault(m.id))}>
-										Make default
-									</button>
-								{/if}
-								<button class="btn" disabled={editing !== null} onclick={() => (editing = $state.snapshot(m))}>
-									Edit
-								</button>
-								<button class="btn danger" disabled={busy !== ''} onclick={() => remove(m)}>Delete</button>
-							</div>
-						</li>
-					{/if}
-				{/each}
-			</ul>
-			{#if filter && listed.length === 0}
-				<p class="muted">No model matches “{filter}”.</p>
-			{/if}
-		</section>
-		{:else if tab === 'payments'}
-		<Payments />
-		<NearPayments />
-		{:else if tab === 'vouchers'}
-		<Vouchers />
-		{:else}
-		<section aria-labelledby="users-h">
-			<div class="row">
-				<h2 id="users-h">Users</h2>
-				<button class="btn" disabled={usersBusy} onclick={loadUsers}>
-					{usersBusy ? 'Refreshing…' : 'Refresh'}
-				</button>
-			</div>
-			<p class="muted">
-				Accounts, backoffice access and token budgets. Only billing and token counts are shown;
-				chats and files stay encrypted and unreadable here.
-			</p>
-			{#if usersError}
-				<Alert title="Could not load users" ondismiss={() => (usersError = '')}><p>{usersError}</p></Alert>
-			{/if}
-			{#if usersBusy && !users}
-				<p class="muted">Loading…</p>
-			{:else if users}
-				{#if users.length === 0}
-					<p class="muted">No accounts yet.</p>
+			{#if !valid}
+				<p class="console-panel">This backoffice page does not exist. <a href={href()}>Go to Overview</a></p>
+			{:else if section === ''}
+				<Overview {query} {navigate} />
+			{:else if section === 'users'}
+				{#if sub[0]}
+					{#key sub[0]}<UserDetail id={sub[0]} {query} {navigate} />{/key}
 				{:else}
-					<div class="table-wrap">
-						<table>
-							<thead>
-								<tr>
-									<th scope="col">User</th>
-									<th scope="col">Access</th>
-									<th scope="col" class="num">Available</th>
-									<th scope="col" class="num">Used</th>
-									<th scope="col" class="num">Today</th>
-									<th scope="col" class="num">Tokens in</th>
-									<th scope="col" class="num">Tokens out</th>
-									<th scope="col" class="num">Calls</th>
-									<th scope="col"><span class="sr-only">Manage</span></th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each users as u (u.id)}
-									<tr>
-										<td>
-											<span class="email">
-												{u.email}{#if u.is_self} <span class="tag">You</span>{/if}
-											</span>
-											<span class="sub">Joined {joined(u.created_at)}</span>
-										</td>
-										<td>
-											{#if u.is_admin}
-												Admin
-												<span class="sub">
-													{#if !u.admin_granted_by}
-														Root
-													{:else}
-														by {u.admin_granted_by === selfID ? 'you' : (u.admin_granted_by_email || 'admin')}
-													{/if}
-												</span>
-											{:else}
-												Member
-											{/if}
-										</td>
-										<td class="num">{count(u.available_tokens)}</td>
-										<td class="num">
-											{count(u.used_tokens)}
-											<span class="sub">{usd(u.used_micros)}</span>
-										</td>
-										<td class="num">
-											{count(u.spent_today_tokens)} / {u.daily_cap_tokens ? count(u.daily_cap_tokens) : 'no cap'}
-											{#if u.own_cap_tokens !== null}<span class="sub">own cap</span>{/if}
-										</td>
-										<td class="num">{count(u.prompt_tokens)}</td>
-										<td class="num">{count(u.completion_tokens)}</td>
-										<td class="num">{count(u.requests)}</td>
-										<td>
-											<button
-												class="btn"
-												type="button"
-												aria-expanded={managing === u.id}
-												onclick={() => (managing = managing === u.id ? '' : u.id)}
-											>
-												{managing === u.id ? 'Close' : 'Manage'}
-											</button>
-										</td>
-									</tr>
-									{#if managing === u.id}
-										<tr>
-											<td colspan="9">
-												<UserManage user={u} {users} onchange={(list) => (users = list)} />
-											</td>
-										</tr>
-									{/if}
-								{/each}
-							</tbody>
-						</table>
-					</div>
+					<Users {query} {navigate} />
 				{/if}
+			{:else if section === 'models'}
+				<Models {sub} {navigate} {offered} />
+			{:else if section === 'providers'}
+				<Models {sub} providers {navigate} {offered} />
+			{:else if section === 'payments'}
+				<nav class="console-tabs" aria-label="Payment sections">
+					<a href={href('/payments')} aria-current={payment === '' || payment === 'base' ? 'page' : undefined}>Base</a>
+					<a href={href('/payments/near')} aria-current={payment === 'near' ? 'page' : undefined}>NEAR</a>
+					<a href={href('/payments/near/settings')} aria-current={payment === 'near/settings' ? 'page' : undefined}>NEAR settings</a>
+				</nav>
+				<section class="console-panel">
+					{#if payment === '' || payment === 'base'}<Payments />{:else}<NearPayments settings={payment === 'near/settings'} />{/if}
+				</section>
+			{:else if section === 'vouchers'}
+				<Vouchers creating={sub[0] === 'new'} {navigate} />
 			{/if}
-		</section>
-		{/if}
-	{/if}
+		</main>
+	</div>
 </div>
 
 <style>
-	.page {
-		max-width: 60rem;
-		margin: 0 auto;
-		padding: 2rem 1.5rem 4rem;
-		display: grid;
-		gap: 2rem;
-	}
-	header {
-		display: grid;
-		gap: 0.75rem;
-	}
-	h1 {
-		margin: 0;
-		font-size: clamp(2.5rem, 6vw, 4rem);
-		font-weight: 900;
-		font-stretch: 70%;
-		letter-spacing: -0.03em;
-		line-height: 1;
-		color: var(--headline);
-	}
-	h2 {
-		margin: 0;
-		font-size: 1.375rem;
-		font-weight: 800;
-		font-stretch: 85%;
-	}
-	section {
-		display: grid;
-		gap: 1rem;
-	}
-	.row {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 1rem;
-	}
-	.muted {
-		color: var(--muted);
-		margin: 0;
-		line-height: 1.5;
-		max-width: 65ch;
-	}
-	.providers {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-		gap: 1rem;
-	}
-	.models {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-top: 1px solid var(--rule);
-	}
-	.models > li {
-		border-bottom: 1px solid var(--rule);
-	}
-	.model {
-		display: grid;
-		grid-template-columns: auto auto minmax(0, 1fr) auto;
-		gap: 1rem;
-		align-items: center;
-		padding: 1rem 0;
-	}
-	.model.off > :global(svg),
-	.model.off .about {
-		opacity: 0.5;
-	}
-	.about {
-		display: grid;
-		gap: 0.25rem;
-		min-width: 0;
-	}
-	.name {
-		margin: 0;
-		font-weight: 700;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-	}
-	.meta {
-		margin: 0;
-		font-size: 0.8125rem;
-		color: var(--text-soft);
-		overflow-wrap: anywhere;
-	}
-	code {
-		font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-		font-size: 0.8125rem;
-		color: inherit;
-	}
-	.tag {
-		font-size: 0.6875rem;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		padding: 0.125rem 0.5rem;
-		border-radius: 999px;
-		border: 1px solid var(--muted);
-		color: var(--muted);
-	}
-	.tag.default {
-		border-color: var(--line-green);
-		background: var(--line-green);
-		color: var(--black);
-	}
-	.tag.single {
-		border-color: var(--line-blue);
-		background: var(--line-blue);
+	.backoffice-console {
+		--bo-accent: light-dark(#3d57b9, #a8b8ff);
+		--bo-on-accent: light-dark(#fff, #172044);
+		--bo-accent-soft: light-dark(#e9edfc, #252e51);
+		--black: light-dark(#f4f6fa, #131622);
+		--surface: light-dark(#fff, #1c2030);
+		--surface-2: light-dark(#edf0f7, #262c40);
+		--paper: light-dark(#182238, #edf1fb);
+		--muted: light-dark(#536079, #aab6cf);
+		--text-soft: var(--muted);
+		--rule: light-dark(#dce3ef, #364059);
+		--headline: var(--paper);
+		--on-action: var(--bo-on-accent);
+		--action: var(--bo-accent);
+		--teal: var(--bo-accent);
+		background: var(--black);
 		color: var(--paper);
+		display: grid;
+		grid-template-columns: 14rem minmax(0, 1fr);
+		min-height: 100dvh;
+		font: 400 .875rem/1.5 var(--font);
 	}
-	.single-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
+	.skip { position: fixed; top: .75rem; left: .75rem; z-index: 4; padding: .5rem; background: var(--surface); transform: translateY(-200%); }
+	.skip:focus { transform: none; }
+	.rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 1.8rem; padding: 1.35rem .9rem; border-right: 1px solid var(--rule); background: var(--surface); overflow: auto; }
+	.brand { display: flex; align-items: center; gap: .75rem; text-decoration: none; padding: 0 .4rem; }
+	.brand > span { border-radius: .65rem; width: 2.35rem; height: 2.35rem; display: grid; place-items: center; background: var(--bo-accent); color: var(--bo-on-accent); font-size: 1.2rem; font-weight: 800; }
+	.brand strong { display: block; font-size: 1.05rem; line-height: 1.2; }
+	.brand small { color: var(--muted); }
+	.nav-group { margin-bottom: 1.25rem; display: grid; gap: .15rem; }
+	.nav-group p { margin: 0 0 .15rem .55rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .075em; color: var(--muted); }
+	.nav-group a, .rail-return { color: var(--paper); padding: .45rem .55rem; text-decoration: none; border-radius: .4rem; font-weight: 650; }
+	.nav-group a { display: flex; gap: .7rem; align-items: center; }
+	.nav-group a span { width: 1.1rem; text-align: center; color: var(--muted); }
+	.nav-group a:hover, .rail-return:hover { background: var(--surface-2); }
+	.nav-group a[aria-current='page'] { background: var(--bo-accent-soft); color: var(--bo-accent); }
+	.nav-group a[aria-current='page'] span { color: inherit; }
+	.rail-return { margin-top: auto; }
+	.workspace { min-width: 0; }
+	.console-top { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: .95rem clamp(1rem, 3.5vw, 3rem); min-height: 4.4rem; border-bottom: 1px solid var(--rule); background: var(--surface); }
+	h1 { font-size: clamp(1.2rem, 2.6vw, 1.65rem); letter-spacing: -.025em; margin: 0; line-height: 1.2; }
+	.console-identity { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42%; }
+	.console-content { max-width: 105rem; margin-inline: auto; padding: clamp(1rem, 3.5vw, 3rem); display: grid; gap: 1rem; }
+	.backoffice-console :global(.menu-toggle) { display: none; }
+	.coverage { margin: 0; border-left: 3px solid var(--line-yellow) !important; }
+
+	.backoffice-console :global(.console-panel) { min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: .7rem; padding: 1.15rem; }
+	.backoffice-console :global(.console-panel > :first-child) { margin-top: 0; }
+	.backoffice-console :global(.console-panel > :last-child) { margin-bottom: 0; }
+	.backoffice-console :global(h2) { color: var(--paper); font-size: 1.08rem; margin: 0; font-weight: 750; letter-spacing: -.015em; }
+	.backoffice-console :global(.console-muted) { color: var(--muted); margin: 0; }
+	.backoffice-console :global(.console-row) { display: flex; align-items: center; justify-content: space-between; gap: .7rem 1rem; flex-wrap: wrap; }
+	.backoffice-console :global(.console-inline), .backoffice-console :global(.console-toolbar) { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+	.backoffice-console :global(.console-toolbar) { align-items: end; gap: .75rem; margin-bottom: .85rem; }
+	.backoffice-console :global(.console-toolbar form) { align-items: end; }
+	.backoffice-console :global(.console-select) { display: grid; gap: .22rem; color: var(--muted); font-size: .77rem; font-weight: 650; max-width: 100%; }
+	.backoffice-console :global(input:not([type='checkbox'], [type='radio'], [type='color'])),
+	.backoffice-console :global(select), .backoffice-console :global(textarea) {
+		color: var(--paper); background: var(--surface); border: 1px solid var(--rule); border-radius: .38rem;
+		min-height: 2.15rem; max-width: 100%; padding: .32rem .6rem; font: 400 .85rem var(--font);
 	}
-	.single-actions select {
-		font: inherit;
-		font-size: 0.875rem;
-		max-width: 16rem;
-		padding: 0.4rem 0.75rem;
-		border: 1px solid var(--rule);
-		border-radius: 999px;
-		background: var(--surface);
-		color: var(--paper);
+	.backoffice-console :global(.btn) {
+		display: inline-flex; align-items: center; justify-content: center; color: var(--paper); text-decoration: none;
+		border: 1px solid var(--rule); border-radius: .4rem; background: var(--surface); min-height: 2.15rem;
+		padding: .32rem .62rem; font: 650 .8rem var(--font); cursor: pointer;
 	}
-	.filter {
-		font: inherit;
-		flex: 1;
-		max-width: 24rem;
-		padding: 0.5rem 0.875rem;
-		border: 1px solid var(--rule);
-		border-radius: 999px;
-		background: var(--surface);
-		color: var(--paper);
+	.backoffice-console :global(.btn:not(:disabled):hover) { background: var(--surface-2); }
+	.backoffice-console :global(.btn.primary) { background: var(--bo-accent); color: var(--bo-on-accent); border-color: var(--bo-accent); }
+	.backoffice-console :global(.btn.primary:not(:disabled):hover) { background: color-mix(in srgb, var(--bo-accent) 88%, var(--paper)); }
+	.backoffice-console :global(.btn.danger) { color: var(--line-red); }
+	.backoffice-console :global(.btn:disabled) { cursor: not-allowed; }
+	.backoffice-console :global(.console-metrics), .backoffice-console :global(.console-columns) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
+	.backoffice-console :global(.console-metric) { grid-column: span 3; display: flex; flex-direction: column; gap: .35rem; }
+	.backoffice-console :global(.console-metric > span), .backoffice-console :global(.console-metric > small) { color: var(--muted); font-weight: 600; }
+	.backoffice-console :global(.console-metric > strong) { font-size: clamp(1.2rem, 2.4vw, 2rem); letter-spacing: -.035em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+	.backoffice-console :global(.metric-link) { text-decoration: none; border-color: var(--bo-accent); background: var(--bo-accent-soft); }
+	.backoffice-console :global(.metric-link:hover > span) { text-decoration: underline; }
+	.backoffice-console :global(.console-columns > :first-child) { grid-column: span 7; }
+	.backoffice-console :global(.console-columns > :nth-child(2)) { grid-column: span 5; }
+	.backoffice-console :global(.console-method) { color: var(--muted); }
+	.backoffice-console :global(.console-method summary) { cursor: pointer; width: fit-content; }
+	.backoffice-console :global(.console-table) { overflow: auto; margin-top: .65rem; }
+	.backoffice-console :global(.console-table table) { width: 100%; border-collapse: collapse; font-size: .84rem; text-align: left; }
+	.backoffice-console :global(.console-table th), .backoffice-console :global(.console-table td) { padding: .62rem .6rem; border-bottom: 1px solid var(--rule); }
+	.backoffice-console :global(.console-table thead) { background: var(--surface-2); color: var(--muted); }
+	.backoffice-console :global(.console-table th[scope='col']) { font-size: .75rem; white-space: nowrap; }
+	.backoffice-console :global(.console-table th[scope='row']) { font-weight: 650; overflow-wrap: anywhere; min-width: 8rem; }
+	.backoffice-console :global(.console-table tbody tr:hover) { background: var(--black); }
+	.backoffice-console :global(.console-table .num) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.backoffice-console :global(.console-status) { color: var(--muted); background: var(--surface-2); border-radius: 999px; display: inline-block; padding: .15rem .55rem; font-size: .74rem; font-weight: 650; white-space: nowrap; }
+	.backoffice-console :global(.console-status.accent) { background: var(--bo-accent-soft); color: var(--bo-accent); }
+	.backoffice-console :global(.console-table a), .backoffice-console :global(.console-back) { color: var(--bo-accent); text-underline-offset: .2em; }
+	.backoffice-console :global(.console-back) { width: fit-content; font-weight: 650; }
+	.backoffice-console :global(.console-tabs) { display: flex; flex-wrap: wrap; gap: .25rem .6rem; border-bottom: 1px solid var(--rule); }
+	.backoffice-console :global(.console-tabs a) { color: var(--muted); text-decoration: none; font-weight: 680; padding: .5rem .75rem; border-bottom: 2px solid transparent; }
+	.backoffice-console :global(.console-tabs a[aria-current='page']) { color: var(--bo-accent); border-color: var(--bo-accent); }
+	.backoffice-console :global(.console-pagination) { display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap; margin-top: .8rem; color: var(--muted); }
+	.backoffice-console :global(.console-notice) { color: var(--muted); }
+	.backoffice-console :global(.console-notice p) { margin: 0 0 .6rem; }
+
+	@media (max-width: 1070px) {
+		.backoffice-console :global(.console-columns > :first-child), .backoffice-console :global(.console-columns > :nth-child(2)) { grid-column: 1 / -1; }
 	}
-	.count {
-		font-size: 0.875rem;
-		color: var(--muted);
+	@media (max-width: 760px) {
+		.backoffice-console { grid-template-columns: minmax(0, 1fr); }
+		.console-top { position: sticky; top: 0; z-index: 2; min-height: 3.8rem; }
+		.backoffice-console :global(.menu-toggle) { display: inline-flex; }
+		.rail { display: none; position: fixed; top: 3.8rem; z-index: 3; height: calc(100dvh - 3.8rem); width: min(16rem, 85vw); box-shadow: 0 12px 40px #141b3340; }
+		.rail.open { display: flex; }
+		.backoffice-console :global(.console-metric) { grid-column: span 6; }
 	}
-	.menu {
-		display: flex;
-		gap: 0.5rem;
-		border-bottom: 1px solid var(--rule);
-		padding-bottom: 0.75rem;
-	}
-	.menu button {
-		font: inherit;
-		font-weight: 700;
-		padding: 0.4rem 0.9rem;
-		border: 1px solid var(--rule);
-		border-radius: 999px;
-		background: var(--surface);
-		color: var(--paper);
-		cursor: pointer;
-	}
-	.menu button[aria-current='page'] {
-		background: var(--line-purple);
-		border-color: var(--line-purple);
-		color: var(--black);
-	}
-	.table-wrap {
-		overflow-x: auto;
-	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.875rem;
-		font-variant-numeric: tabular-nums;
-	}
-	th {
-		text-align: left;
-		font-weight: 600;
-		color: var(--muted);
-		padding: 0.5rem 0.75rem 0.5rem 0;
-		border-bottom: 2px solid var(--rule);
-		white-space: nowrap;
-	}
-	td {
-		padding: 0.6rem 0.75rem 0.6rem 0;
-		border-bottom: 1px solid var(--rule);
-		vertical-align: top;
-		white-space: nowrap;
-	}
-	.num {
-		text-align: right;
-	}
-	.email {
-		display: block;
-		font-weight: 700;
-	}
-	.sub {
-		display: block;
-		font-size: 0.75rem;
-		color: var(--muted);
-	}
-	.switch {
-		position: relative;
-		width: 2.75rem;
-		height: 1.5rem;
-		padding: 0;
-		border: 0;
-		border-radius: 999px;
-		background: var(--stock-dim);
-		cursor: pointer;
-		transition: background 0.15s;
-	}
-	.switch[aria-checked='true'] {
-		background: var(--line-green);
-	}
-	.switch:disabled {
-		cursor: not-allowed;
-		opacity: 0.6;
-	}
-	.knob {
-		position: absolute;
-		top: 0.1875rem;
-		left: 0.1875rem;
-		width: 1.125rem;
-		height: 1.125rem;
-		border-radius: 50%;
-		background: #fff;
-		box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-		transition: transform 0.15s;
-	}
-	.switch[aria-checked='true'] .knob {
-		transform: translateX(1.25rem);
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 0.5rem;
-	}
-	@media (max-width: 820px) {
-		.page {
-			padding: 1.5rem 1rem 3rem;
-		}
-		.model {
-			grid-template-columns: auto auto minmax(0, 1fr);
-		}
-		.actions {
-			grid-column: 1 / -1;
-			justify-content: flex-start;
-		}
+	@media (max-width: 350px) {
+		.backoffice-console :global(.console-metric) { grid-column: 1 / -1; }
 	}
 </style>

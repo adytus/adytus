@@ -31,10 +31,11 @@ type Voucher struct {
 type VoucherReport struct {
 	ID uuid.UUID `json:"id"`
 	Voucher
-	CreatedAt   time.Time `json:"created_at"`
-	Uses        int64     `json:"uses"`
-	PaidMicros  int64     `json:"paid_micros"`
-	BonusMicros int64     `json:"bonus_micros"`
+	EndedAt     *time.Time `json:"ended_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	Uses        int64      `json:"uses"`
+	PaidMicros  int64      `json:"paid_micros"`
+	BonusMicros int64      `json:"bonus_micros"`
 }
 
 // Vouchers are the discount codes. They apply to top-ups on every chain, so
@@ -146,7 +147,7 @@ func (vs *Vouchers) CreateVoucher(ctx context.Context, code string, percent int6
 // EndVoucher expires a voucher now. Payments already on their way still get
 // voucherGrace, as with any expiry.
 func (vs *Vouchers) EndVoucher(ctx context.Context, id uuid.UUID) error {
-	tag, err := vs.DB.Exec(ctx, `UPDATE vouchers SET expires_at = now() WHERE id = $1 AND expires_at > now()`, id)
+	tag, err := vs.DB.Exec(ctx, `UPDATE vouchers SET expires_at = now(), ended_at = now() WHERE id = $1 AND expires_at > now()`, id)
 	if err != nil {
 		return err
 	}
@@ -158,7 +159,7 @@ func (vs *Vouchers) EndVoucher(ctx context.Context, id uuid.UUID) error {
 
 func (vs *Vouchers) VoucherReports(ctx context.Context) ([]VoucherReport, error) {
 	rows, err := vs.DB.Query(ctx, `
-		SELECT v.id, v.code, v.percent, v.expires_at, v.created_at, count(c.id),
+		SELECT v.id, v.code, v.percent, v.expires_at, v.created_at, v.ended_at, count(c.id),
 			COALESCE(SUM(c.credit_micros - c.bonus_micros), 0)::bigint, COALESCE(SUM(c.bonus_micros), 0)::bigint
 		FROM vouchers v LEFT JOIN crypto_deposits c ON c.voucher_id = v.id AND c.status = 'credited'
 		GROUP BY v.id ORDER BY v.created_at DESC`)
@@ -169,7 +170,7 @@ func (vs *Vouchers) VoucherReports(ctx context.Context) ([]VoucherReport, error)
 	out := []VoucherReport{}
 	for rows.Next() {
 		var r VoucherReport
-		if err := rows.Scan(&r.ID, &r.Code, &r.Percent, &r.ExpiresAt, &r.CreatedAt, &r.Uses, &r.PaidMicros, &r.BonusMicros); err != nil {
+		if err := rows.Scan(&r.ID, &r.Code, &r.Percent, &r.ExpiresAt, &r.CreatedAt, &r.EndedAt, &r.Uses, &r.PaidMicros, &r.BonusMicros); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

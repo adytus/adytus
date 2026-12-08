@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { api, type UserUsage } from './api.ts';
 
-	// Credit, daily cap and backoffice access for one user. Each action replies
-	// with the refreshed list.
-	let { user, users, onchange }: { user: UserUsage; users: UserUsage[]; onchange: (users: UserUsage[]) => void } = $props();
+	let { user, viewerID, mode, onchange, disabled }: {
+		user: UserUsage; viewerID: string; mode: 'wallet' | 'access';
+		onchange: () => Promise<void>; disabled: boolean;
+	} = $props();
 
 	let tokens = $state<number | null>(null);
 	let note = $state('');
@@ -12,8 +14,9 @@
 	let busy = $state('');
 	let error = $state('');
 	let done = $state('');
+	let disposed = false;
+	onDestroy(() => { disposed = true; });
 
-	const selfID = $derived(users.find((u) => u.is_self)?.id ?? '');
 	const grantedOn = (s: string) => new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
 	$effect.pre(() => {
@@ -22,14 +25,14 @@
 		capTokens = own && own > 0 ? own : null;
 	});
 
-	async function run<T extends { users: UserUsage[] }>(key: string, fn: () => Promise<T>, ok: string | ((res: T) => string)) {
+	async function run<T>(key: string, fn: () => Promise<T>, ok: string | ((res: T) => string)) {
 		busy = key;
 		error = '';
 		done = '';
 		try {
 			const res = await fn();
-			onchange(res.users);
 			done = typeof ok === 'function' ? ok(res) : ok;
+			if (!disposed) await onchange();
 		} catch (err) {
 			error = (err as Error).message;
 		} finally {
@@ -60,47 +63,42 @@
 		void run('cap', () => api.setDailyCap(user.id, value), 'Daily cap saved.');
 	}
 
-	function downstreamEmails(rootID: string): string[] {
-		const seen = new Set<string>([rootID]);
-		const queue: string[] = [rootID];
-		const out: string[] = [];
-		while (queue.length > 0) {
-			const cur = queue.shift()!;
-			for (const u of users) {
-				if (u.is_admin && u.admin_granted_by === cur && !seen.has(u.id)) {
-					seen.add(u.id);
-					out.push(u.email);
-					queue.push(u.id);
-				}
-			}
-		}
-		return out;
-	}
-
 	function grantAdmin() {
 		if (!confirm(`Grant backoffice access to ${user.email}? They will be able to change server settings and grant access to others under them.`)) return;
 		void run('admin', () => api.grantAdmin(user.id), 'Granted admin access.');
 	}
 
-	function revokeAdmin() {
-		const downstream = downstreamEmails(user.id);
-		const prompt =
-			downstream.length > 0
-				? `Remove backoffice access from ${user.email}? This will also remove access from ${downstream.length} downstream ${downstream.length === 1 ? 'admin' : 'admins'}: ${downstream.join(', ')}.`
-				: `Remove backoffice access from ${user.email}?`;
-		if (!confirm(prompt)) return;
-		void run(
-			'admin',
-			() => api.revokeAdmin(user.id),
-			(res) =>
-				res.revoked.length > 1
-					? `Removed admin access from ${res.revoked.length} accounts.`
-					: 'Removed admin access.'
-		);
+	async function revokeAdmin() {
+		busy = 'admin';
+		done = '';
+		error = '';
+		try {
+			const { user: latest } = await api.user(user.id);
+			if (disposed || mode !== 'access') return;
+			if (!latest.can_revoke_admin) {
+				await onchange();
+				error = 'This account is no longer eligible for revocation.';
+				return;
+			}
+			const impact = latest.downstream_admins;
+			const prompt = impact
+				? `Remove access from ${latest.email} and ${impact} downstream ${impact === 1 ? 'admin' : 'admins'}?`
+				: `Remove backoffice access from ${latest.email}?`;
+			if (!confirm(prompt)) return;
+			await run('admin', () => api.revokeAdmin(user.id), (res) =>
+				`Removed backoffice access from ${res.revoked.length} ${res.revoked.length === 1 ? 'account' : 'accounts'}.`
+			);
+		} catch (err) {
+			error = (err as Error).message;
+		} finally {
+			busy = '';
+		}
 	}
+
 </script>
 
-<div class="manage">
+<div class="manage console-panel">
+	{#if mode === 'wallet'}
 	<form onsubmit={adjust}>
 		<h4>Give or take tokens</h4>
 		<p class="hint">1,000 tokens = $1. Use a minus sign to take. Shows as an adjustment in their history.</p>
@@ -113,7 +111,7 @@
 				Note (for the audit trail)
 				<input required maxlength="200" bind:value={note} placeholder="e.g. Hackathon demo account" />
 			</label>
-			<button class="btn primary" disabled={busy !== '' || !tokens || !note.trim()}>
+			<button class="btn primary" disabled={disabled || busy !== '' || !tokens || !note.trim()}>
 				{busy === 'credit' ? 'Saving…' : (tokens ?? 0) < 0 ? 'Take' : 'Give'}
 			</button>
 		</div>
@@ -137,10 +135,11 @@
 					<input type="number" min="1" step="1" required bind:value={capTokens} />
 				</label>
 			{/if}
-			<button class="btn" disabled={busy !== ''}>{busy === 'cap' ? 'Saving…' : 'Save cap'}</button>
+			<button class="btn" disabled={disabled || busy !== ''}>{busy === 'cap' ? 'Saving…' : 'Save cap'}</button>
 		</div>
 	</form>
 
+	{:else}
 	<div class="block">
 		<h4>Backoffice access</h4>
 		{#if user.is_admin}
@@ -148,7 +147,7 @@
 				<p class="hint">Root admin (granted directly in the database).</p>
 			{:else}
 				<p class="hint">
-					Granted by {user.admin_granted_by === selfID ? 'you' : (user.admin_granted_by_email || 'admin')}{#if user.admin_granted_at} on {grantedOn(user.admin_granted_at)}{/if}.
+					Granted by {user.admin_granted_by === viewerID ? 'you' : (user.admin_granted_by_email || 'admin')}{#if user.admin_granted_at} on {grantedOn(user.admin_granted_at)}{/if}.
 				</p>
 				{#if user.admin_chain.length > 0}
 					<p class="hint chain">Chain: {[...user.admin_chain, user.email].join(' → ')}</p>
@@ -162,7 +161,7 @@
 					</p>
 				{/if}
 				<div class="line">
-					<button type="button" class="btn danger" disabled={busy !== ''} onclick={revokeAdmin}>
+					<button type="button" class="btn danger" disabled={disabled || busy !== ''} onclick={revokeAdmin}>
 						{busy === 'admin' ? 'Revoking…' : 'Revoke admin access'}
 					</button>
 				</div>
@@ -182,13 +181,14 @@
 				at any time; they cannot revoke you or anyone above you.
 			</p>
 			<div class="line">
-				<button type="button" class="btn" disabled={busy !== ''} onclick={grantAdmin}>
+				<button type="button" class="btn" disabled={disabled || busy !== ''} onclick={grantAdmin}>
 					{busy === 'admin' ? 'Granting…' : 'Grant admin access'}
 				</button>
 			</div>
 		{/if}
 	</div>
 
+	{/if}
 	{#if error}<p class="msg bad" role="alert">{error}</p>{:else if done}<p class="msg ok" role="status">{done}</p>{/if}
 </div>
 
@@ -196,7 +196,7 @@
 	.manage {
 		display: grid;
 		gap: 1rem;
-		padding: 0.75rem 0 1rem;
+		padding: 1.25rem;
 		white-space: normal;
 	}
 	form,

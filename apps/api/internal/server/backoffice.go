@@ -31,7 +31,11 @@ const privBackoffice = "backoffice"
 func (s *Server) backofficeRoutes(me fiber.Router) {
 	bo := me.Group("/backoffice", s.requireAdmin)
 	bo.Get("", s.backofficeState)
+	bo.Get("/overview", s.backofficeOverview)
+	bo.Get("/directory", s.backofficeDirectory)
 	bo.Get("/users", s.backofficeUsers)
+	bo.Get("/users/:id", s.backofficeUserDetail)
+	bo.Get("/users/:id/usage", s.backofficeUserUsage)
 	bo.Post("/users/:id/admin", s.grantAdmin)
 	bo.Delete("/users/:id/admin", s.revokeAdmin)
 	bo.Post("/users/:id/credit", s.adjustCredit)
@@ -289,6 +293,10 @@ type adminUserView struct {
 }
 
 func buildAdminUserViews(rows []store.AdminUser, viewerID uuid.UUID, serverDailyCapMicros int64) []adminUserView {
+	return buildSelectedAdminUserViews(rows, viewerID, serverDailyCapMicros, uuid.Nil)
+}
+
+func buildSelectedAdminUserViews(rows []store.AdminUser, viewerID uuid.UUID, serverDailyCapMicros int64, target uuid.UUID) []adminUserView {
 	byID := make(map[uuid.UUID]store.AdminUser, len(rows))
 	children := make(map[uuid.UUID][]uuid.UUID)
 	for _, u := range rows {
@@ -349,6 +357,9 @@ func buildAdminUserViews(rows []store.AdminUser, viewerID uuid.UUID, serverDaily
 
 	users := make([]adminUserView, 0, len(rows))
 	for _, u := range rows {
+		if target != uuid.Nil && u.ID != target {
+			continue
+		}
 		available := u.CreditMicros - u.HeldMicros
 		capTokens := billing.Tokens(serverDailyCapMicros)
 		var own *int64
@@ -769,6 +780,10 @@ func (s *Server) adjustCredit(c fiber.Ctx) error {
 	if err := s.Ledger.Adjust(c.Context(), id, mustAuth(c).UserID, req.Tokens*billing.MicrosPerToken, strings.TrimSpace(req.Note)); err != nil {
 		return err
 	}
+	if c.Get("Prefer") == "return=minimal" {
+		c.Set("Preference-Applied", "return=minimal")
+		return c.SendStatus(fiber.StatusNoContent)
+	}
 	return s.backofficeUsers(c)
 }
 
@@ -793,6 +808,10 @@ func (s *Server) putDailyCap(c fiber.Ctx) error {
 	if err := s.Ledger.SetDailyCap(c.Context(), id, micros); err != nil {
 		return err
 	}
+	if c.Get("Prefer") == "return=minimal" {
+		c.Set("Preference-Applied", "return=minimal")
+		return c.SendStatus(fiber.StatusNoContent)
+	}
 	return s.backofficeUsers(c)
 }
 
@@ -804,6 +823,10 @@ func (s *Server) grantAdmin(c fiber.Ctx) error {
 	}
 	if err := s.Store.GrantAdmin(c.Context(), mustAuth(c).UserID, id); err != nil {
 		return err
+	}
+	if c.Get("Prefer") == "return=minimal" {
+		c.Set("Preference-Applied", "return=minimal")
+		return c.SendStatus(fiber.StatusNoContent)
 	}
 	return s.backofficeUsers(c)
 }
@@ -818,6 +841,10 @@ func (s *Server) revokeAdmin(c fiber.Ctx) error {
 	revoked, err := s.Store.RevokeAdmin(c.Context(), mustAuth(c).UserID, id)
 	if err != nil {
 		return err
+	}
+	if c.Get("Prefer") == "return=minimal" {
+		c.Set("Preference-Applied", "return=minimal")
+		return c.JSON(fiber.Map{"revoked": revoked})
 	}
 	users, err := s.adminUsers(c.Context(), mustAuth(c).UserID)
 	if err != nil {

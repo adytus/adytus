@@ -73,14 +73,53 @@ export type UserUsage = {
 	used_micros: number;
 };
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export type Totals = {
+	requests: number;
+	input_tokens: number;
+	output_tokens: number;
+	charge_micros: number;
+};
+export type UsageDay = Totals & { day: string; partial: boolean };
+export type ModelUsage = Totals & { model: string | null };
+export type RankedUser = Totals & { id: string; email: string };
+export type DirectoryUser = RankedUser & {
+	is_admin: boolean;
+	created_at: string;
+	last_active: string | null;
+};
+export type Window = { start: string; as_of: string };
+export type Overview = Window & {
+	headline: Totals & { mau: number };
+	previous_mau: number;
+	daily: UsageDay[];
+	models: ModelUsage[];
+	top_users: RankedUser[];
+};
+export type Directory = Window & { users: DirectoryUser[]; total: number };
+export type AccountDetail = { user: UserUsage; viewer_id: string };
+export type AccountUsage = Window & {
+	totals: Totals;
+	daily: UsageDay[];
+	models: ModelUsage[];
+	recent: (Omit<Totals, 'requests'> & {
+		created_at: string;
+		model: string | null;
+		wallet: 'personal' | 'organization';
+	})[];
+};
+
+async function call<T>(method: string, path: string, body?: unknown, preferMinimal = false): Promise<T> {
+	const headers = new Headers();
+	if (body !== undefined) headers.set('Content-Type', 'application/json');
+	if (preferMinimal) headers.set('Prefer', 'return=minimal');
 	const res = await fetch(`/api/backoffice${path}`, {
 		method,
 		credentials: 'same-origin',
-		headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+		headers,
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
 	if (!res.ok) {
+		if (res.status === 401 || res.status === 404) window.dispatchEvent(new Event('backoffice:check-access'));
 		let message = `Request failed (${res.status})`;
 		try {
 			message = (await res.json()).message ?? message;
@@ -89,6 +128,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 		}
 		throw new Error(message);
 	}
+	if (res.status === 204) return undefined as T;
 	return res.json() as Promise<T>;
 }
 
@@ -127,6 +167,7 @@ export type Voucher = {
 	id: string;
 	code: string;
 	percent: number;
+	ended_at?: string | null;
 	expires_at: string;
 	created_at: string;
 	uses: number;
@@ -212,14 +253,17 @@ export const api = {
 	createVoucher: (code: string, percent: number, expires_at: string) =>
 		call<VoucherList>('POST', '/vouchers', { code, percent, expires_at }),
 	endVoucher: (id: string) => call<VoucherList>('POST', `/vouchers/${id}/end`),
-	users: () => call<{ users: UserUsage[] }>('GET', '/users'),
-	grantAdmin: (id: string) => call<{ users: UserUsage[] }>('POST', `/users/${id}/admin`),
-	revokeAdmin: (id: string) => call<{ users: UserUsage[]; revoked: string[] }>('DELETE', `/users/${id}/admin`),
-	// tokens > 0 gives, < 0 takes.
+	overview: (query: URLSearchParams) => call<Overview>('GET', `/overview?${query}`),
+	directory: (query: URLSearchParams) => call<Directory>('GET', `/directory?${query}`),
+	user: (id: string) => call<AccountDetail>('GET', `/users/${encodeURIComponent(id)}`),
+	usage: (id: string, query: URLSearchParams) => call<AccountUsage>('GET', `/users/${encodeURIComponent(id)}/usage?${query}`),
+	grantAdmin: (id: string) => call<void>('POST', `/users/${id}/admin`, undefined, true),
+	revokeAdmin: (id: string) => call<{ revoked: string[] }>('DELETE', `/users/${id}/admin`, undefined, true),
 	adjustCredit: (id: string, tokens: number, note: string) =>
-		call<{ users: UserUsage[] }>('POST', `/users/${id}/credit`, { tokens, note }),
+		call<void>('POST', `/users/${id}/credit`, { tokens, note }, true),
 	// null: server default; 0: no cap.
-	setDailyCap: (id: string, tokens: number | null) => call<{ users: UserUsage[] }>('PUT', `/users/${id}/cap`, { tokens }),
+	setDailyCap: (id: string, tokens: number | null) =>
+		call<void>('PUT', `/users/${id}/cap`, { tokens }, true),
 	crypto: () => call<CryptoOverview>('GET', '/crypto'),
 	// api_key: undefined keeps the saved key, '' clears it.
 	putProvider: (id: string, base_url: string, api_key?: string) =>
