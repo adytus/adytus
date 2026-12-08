@@ -73,6 +73,22 @@ adytus/
 
 ## Running locally
 
+### With Tilt
+
+Install [Tilt](https://docs.tilt.dev/install.html), Docker with Compose v2, Go, Bun, Node.js, and Deno. From the repository root:
+
+```sh
+tilt up
+```
+
+Open the Tilt dashboard at [localhost:10350](http://localhost:10350) and the app at [localhost:5173](http://localhost:5173). Tilt starts the existing Compose services, waits for storage, fetches the pinned Pyodide bundle, builds the admin UI, then starts the API and Vite. It rebuilds the API and backoffice on source changes. Reload the backoffice tab to pick up its rebuilt bundle.
+
+Tilt reads `apps/api/.env` when present. With no local config, the API uses its development defaults and generates a server key under the ignored `apps/api/.tilt.local/` directory. Keep that key with the local database so saved credentials and offline vault data remain readable. The default provider is Ollama. Trigger **ollama-model** once in Tilt to download the small Gemma model, or configure another provider in `apps/api/.env` before the first API startup.
+
+To enable the optional page reader, export a local `BROWSER_WORKER_TOKEN` and run `tilt up -- --browsing`. Press Ctrl+C to exit Tilt and run `tilt down` to stop and remove its containers. Use `tilt down -- --browsing` if you enabled the page reader. The Compose data volumes are retained.
+
+### Without Tilt
+
 ```sh
 docker compose up -d                       # Postgres :5432, SeaweedFS S3 :9000, Ollama :11434
 docker compose exec ollama ollama pull gemma3:270m
