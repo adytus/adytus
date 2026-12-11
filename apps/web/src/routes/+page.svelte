@@ -59,6 +59,7 @@
 						checking how your requests are handled.
 					</p>
 					<div class="hero-actions">
+						<a class="ghost-link" href="/ebook">Get free ebook</a>
 						<a class="ghost-link" href="/whitepaper">Read whitepaper</a>
 						<a class="block-link" href="/login">Open workspace <span aria-hidden="true">↗</span></a>
 					</div>

@@ -22,7 +22,7 @@ type job struct {
 
 type recipient struct {
 	email, name, industry, language string
-	download, unsubscribe           uuid.UUID
+	unsubscribe                     uuid.UUID
 }
 
 type message struct {
@@ -64,10 +64,11 @@ func (a *Campaign) sendNext(ctx context.Context) (bool, error) {
 		WITH next AS (
 			SELECT m.lead_id, m.day FROM ebook_mail m JOIN ebook_leads l ON l.id = m.lead_id
 			WHERE m.sent_at IS NULL AND m.failed_at IS NULL AND m.due_at <= now()
-			AND (m.day = 0 OR (l.consent_at IS NOT NULL AND l.unsubscribed_at IS NULL AND EXISTS (
+			AND m.day IN (3, 7) AND l.consent_at IS NOT NULL AND l.unsubscribed_at IS NULL
+			AND NOT EXISTS (
 				SELECT 1 FROM ebook_mail delivery
-				WHERE delivery.lead_id = m.lead_id AND delivery.day = 0 AND delivery.sent_at IS NOT NULL
-			)))
+				WHERE delivery.lead_id = m.lead_id AND delivery.day = 0 AND delivery.sent_at IS NULL
+			)
 			ORDER BY m.due_at, m.lead_id, m.day LIMIT 1 FOR UPDATE OF m SKIP LOCKED
 		)
 		UPDATE ebook_mail m
@@ -98,10 +99,10 @@ func (a *Campaign) deliver(ctx context.Context, j job) error {
 	var r recipient
 	// Serialize with unsubscribe and recheck consent immediately before sending.
 	err = tx.QueryRow(ctx, `
-		SELECT email, first_name, industry, language, download_token, unsubscribe_token
+		SELECT email, first_name, industry, language, unsubscribe_token
 		FROM ebook_leads WHERE id = $1
-		AND ($2::smallint = 0 OR (consent_at IS NOT NULL AND unsubscribed_at IS NULL))
-		FOR UPDATE`, j.leadID, j.day).Scan(&r.email, &r.name, &r.industry, &r.language, &r.download, &r.unsubscribe)
+		AND consent_at IS NOT NULL AND unsubscribed_at IS NULL
+		FOR UPDATE`, j.leadID).Scan(&r.email, &r.name, &r.industry, &r.language, &r.unsubscribe)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -149,14 +150,6 @@ func (a *Campaign) compose(day int, r recipient) message {
 		greeting = r.name + " 様"
 	}
 	switch day {
-	case 0:
-		m.Subject = "Your 2027 Security Playbook"
-		m.Text = "Thanks for requesting the 2027 Security Playbook. Download your PDF below.\n\n"
-		if r.language == "ja" {
-			m.Subject = "2027年版セキュリティ・プレイブック"
-			m.Text = "お申し込みありがとうございます。以下のリンクからPDF（英語版）をダウンロードできます。\n\n"
-		}
-		m.Text += base + "download/" + r.download.String()
 	case 3:
 		m.Subject = "A security case study for your team"
 		m.Text = "Here’s a case study selected for the industry you shared with us.\n\n"
@@ -174,17 +167,15 @@ func (a *Campaign) compose(day int, r recipient) message {
 		}
 		m.Text += a.cfg.TrialURL
 	}
-	if day != 0 {
-		unsubscribe := base + "unsubscribe/" + r.unsubscribe.String()
-		label := "Unsubscribe from Adytus updates"
-		if r.language == "ja" {
-			label = "Adytusからのお知らせの配信を停止"
-		}
-		m.Text += "\n\n" + label + "\n" + unsubscribe
-		m.Headers = map[string]string{
-			"List-Unsubscribe":      "<" + unsubscribe + ">",
-			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-		}
+	unsubscribe := base + "unsubscribe/" + r.unsubscribe.String()
+	label := "Unsubscribe from Adytus updates"
+	if r.language == "ja" {
+		label = "Adytusからのお知らせの配信を停止"
+	}
+	m.Text += "\n\n" + label + "\n" + unsubscribe
+	m.Headers = map[string]string{
+		"List-Unsubscribe":      "<" + unsubscribe + ">",
+		"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 	}
 	m.Text = greeting + "\n\n" + m.Text + "\n\nAdytus"
 	return m

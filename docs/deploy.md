@@ -42,7 +42,9 @@ to set the initial page language. Pass campaign attribution as
 `utm_source=instagram&utm_campaign=story`, using the actual source and placement.
 
 Upload the supplied PDF as a private object in the API's configured S3 bucket.
-Set these variables on the Railway API service before publishing the campaign link.
+Set `EBOOK_PDF_KEY` and `EBOOK_PRIVACY_URL` on the Railway API service for the
+download flow. Configure the remaining variables to enable the optional
+Day 3 and Day 7 marketing emails.
 
 | Variable | Value |
 | --- | --- |
@@ -54,15 +56,15 @@ Set these variables on the Railway API service before publishing the campaign li
 | `EBOOK_POLAR_TRIAL_URL` | Polar checkout URL for the two-week trial |
 | `EBOOK_CASE_STUDIES` | Comma-separated `industry=https://…` pairs for `law`, `accounting`, `finance`, `hr`, `agency` and `other` |
 
-The API checks the configuration and verifies the PDF at startup. Postgres stores
-signups and the delivery queue. The API worker sends the PDF link immediately and
-schedules opted-in readers for follow-ups after 72 and 168 hours. The form
-records country when Vercel supplies the IP-derived country header.
+The API checks the email syntax and the domain's mail routing before serving the
+PDF directly. Postgres stores signups and schedules opted-in readers for
+follow-ups after 72 and 168 hours. The form records country when Vercel supplies
+the IP-derived country header.
 
-Before sharing the URL, submit from one work address with consent left unticked
-and one with consent checked. Confirm that both receive a working PDF link,
-that only the opted-in signup has Day 3 and Day 7 jobs, and that unsubscribing
-suppresses future sends.
+Before sharing the URL, confirm the PDF downloads with a valid address and that
+an address with a nonexistent domain gets a validation error. If follow-ups are
+enabled, confirm that only the opted-in signup has Day 3 and Day 7 jobs and
+that unsubscribing suppresses future sends.
 
 ## Web search
 

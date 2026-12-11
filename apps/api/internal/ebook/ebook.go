@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/net/idna"
 
 	"github.com/reaganiwadha/adytus/apps/api/internal/blob"
 )
@@ -43,19 +44,48 @@ type signup struct {
 }
 
 func (s *signup) validate() bool {
-	s.Email = strings.ToLower(strings.TrimSpace(s.Email))
 	s.FirstName = strings.TrimSpace(s.FirstName)
 	s.Source = strings.TrimSpace(s.Source)
 	s.Campaign = strings.TrimSpace(s.Campaign)
-	addr, err := mail.ParseAddress(s.Email)
-	_, domain, _ := strings.Cut(s.Email, "@")
-	return err == nil && addr.Address == s.Email && strings.Contains(domain, ".") &&
-		len(s.Email) <= 254 && cleanText(s.FirstName, 80) && s.FirstName != "" &&
+	return cleanText(s.FirstName, 80) && s.FirstName != "" &&
 		slices.Contains(industries, s.Industry) &&
 		slices.Contains([]string{"1-5", "6-20", "21-50", "51-200", "200+"}, s.Team) &&
 		slices.Contains([]string{"", "staff-ai", "ransomware", "quantum", "client-compliance"}, s.Concern) &&
 		slices.Contains([]string{"en", "ja"}, s.Language) &&
 		cleanText(s.Source, 160) && cleanText(s.Campaign, 160)
+}
+
+func emailDomain(email string) (string, bool) {
+	addr, err := mail.ParseAddress(email)
+	separator := strings.LastIndexByte(email, '@')
+	if err != nil || addr.Address != email || separator < 1 || separator > 64 {
+		return "", false
+	}
+	domain, err := idna.Lookup.ToASCII(email[separator+1:])
+	return domain, err == nil && strings.Contains(domain, ".") && !strings.HasSuffix(domain, ".") &&
+		separator+1+len(domain) <= 254
+}
+
+type mailResolver interface {
+	LookupMX(context.Context, string) ([]*net.MX, error)
+	LookupIPAddr(context.Context, string) ([]net.IPAddr, error)
+}
+
+func acceptsMail(ctx context.Context, resolver mailResolver, domain string) (bool, error) {
+	records, err := resolver.LookupMX(ctx, domain+".")
+	if len(records) > 0 {
+		return slices.ContainsFunc(records, func(record *net.MX) bool { return record.Host != "." }), nil
+	}
+	var dnsErr *net.DNSError
+	if err != nil && (!errors.As(err, &dnsErr) || !dnsErr.IsNotFound) {
+		return false, err
+	}
+	// SMTP treats an address record as an implicit mail exchanger when there is no MX.
+	addresses, err := resolver.LookupIPAddr(ctx, domain+".")
+	if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
+		return false, nil
+	}
+	return len(addresses) > 0, err
 }
 
 func cleanText(value string, max int) bool {
@@ -105,7 +135,7 @@ func visitorIP(c fiber.Ctx) string {
 }
 
 func (a *Campaign) register(c fiber.Ctx) error {
-	if a.cfg.APIKey == "" {
+	if a.cfg.PDFKey == "" {
 		return fiber.ErrServiceUnavailable
 	}
 	var lead signup
@@ -113,13 +143,32 @@ func (a *Campaign) register(c fiber.Ctx) error {
 		json.Unmarshal(c.Body(), &lead) != nil || !lead.validate() {
 		return fiber.ErrBadRequest
 	}
+	lead.Email = strings.ToLower(strings.TrimSpace(lead.Email))
+	domain, valid := emailDomain(lead.Email)
+	if !valid {
+		return fiber.ErrUnprocessableEntity
+	}
+	dnsCtx, cancel := context.WithTimeout(c.Context(), 4*time.Second)
+	defer cancel()
+	valid, err := acceptsMail(dnsCtx, net.DefaultResolver, domain)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadGateway, "email domain lookup unavailable")
+	}
+	if !valid {
+		return fiber.ErrUnprocessableEntity
+	}
+	pdf, err := a.readPDF(c.Context())
+	if err != nil {
+		slog.Error("read private ebook PDF", "err", err)
+		return fiber.ErrServiceUnavailable
+	}
 	country := c.Get("X-Vercel-IP-Country")
 	if !countryCode.MatchString(country) {
 		country = ""
 	}
 	// The first signup owns consent and attribution. A repeat request for the
 	// same address cannot enroll it again or create duplicate sends.
-	_, err := a.db.Exec(c.Context(), `
+	_, err = a.db.Exec(c.Context(), `
 		WITH lead AS (
 			INSERT INTO ebook_leads (id, email, first_name, industry, team_size, concern,
 				language, utm_source, utm_campaign, country, consent_at, consent_version,
@@ -131,8 +180,8 @@ func (a *Campaign) register(c fiber.Ctx) error {
 		)
 		INSERT INTO ebook_mail (lead_id, day, due_at)
 		SELECT id, day, signed_up_at + day * interval '24 hours'
-		FROM lead CROSS JOIN (VALUES (0), (3), (7)) AS schedule(day)
-		WHERE day = 0 OR consent_at IS NOT NULL`,
+		FROM lead CROSS JOIN (VALUES (3), (7)) AS schedule(day)
+		WHERE consent_at IS NOT NULL`,
 		uuid.New(), lead.Email, lead.FirstName, lead.Industry, lead.Team, lead.Concern,
 		lead.Language, lead.Source, lead.Campaign, country, lead.Consent, consentVersion, uuid.New(), uuid.New())
 	if err != nil {
@@ -143,7 +192,7 @@ func (a *Campaign) register(c fiber.Ctx) error {
 	case a.wake <- struct{}{}:
 	default:
 	}
-	return c.SendStatus(fiber.StatusAccepted)
+	return sendPDF(c, pdf)
 }
 
 func (a *Campaign) download(c fiber.Ctx) error {
@@ -160,16 +209,18 @@ func (a *Campaign) download(c fiber.Ctx) error {
 	if !exists {
 		return fiber.ErrNotFound
 	}
-	ctx, cancel := context.WithTimeout(c.Context(), 10*time.Second)
-	defer cancel()
-	pdf, err := a.blobs.Get(ctx, a.cfg.PDFKey)
-	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-")) {
+	pdf, err := a.readPDF(c.Context())
+	if err != nil {
 		slog.Error("read private ebook PDF", "err", err)
 		return fiber.ErrServiceUnavailable
 	}
-	c.Set("Content-Type", "application/pdf")
+	return sendPDF(c, pdf)
+}
+
+func sendPDF(c fiber.Ctx, pdf []byte) error {
 	c.Set("X-Content-Type-Options", "nosniff")
 	c.Attachment("adytus-2027-security-playbook.pdf")
+	c.Set("Content-Type", "application/pdf")
 	return c.Send(pdf)
 }
 
@@ -236,13 +287,15 @@ func renderUnsubscribe(c fiber.Ctx, lang string, done bool) error {
 	return c.Type("html", "utf-8").Send(page.Bytes())
 }
 
-func (a *Campaign) CheckPDF(ctx context.Context) error {
+func (a *Campaign) readPDF(ctx context.Context) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	pdf, err := a.blobs.Get(ctx, a.cfg.PDFKey)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !bytes.HasPrefix(pdf, []byte("%PDF-")) {
-		return errors.New("campaign object is not a PDF")
+		return nil, errors.New("campaign object is not a PDF")
 	}
-	return nil
+	return pdf, nil
 }

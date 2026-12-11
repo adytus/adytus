@@ -26,16 +26,10 @@ func (c Config) Validate() error {
 	if _, err := mail.ParseAddress(c.From); err != nil {
 		return fmt.Errorf("EBOOK_FROM must be a verified sender address")
 	}
-	if strings.TrimSpace(c.PDFKey) == "" {
-		return fmt.Errorf("EBOOK_PDF_KEY is required")
-	}
 	site, err := url.Parse(c.SiteURL)
 	if err != nil || !isHTTPS(c.SiteURL) || strings.Trim(site.Path, "/") != "" ||
 		site.RawQuery != "" || site.Fragment != "" {
 		return fmt.Errorf("EBOOK_SITE_URL must be an HTTPS origin")
-	}
-	if !isHTTPS(c.PrivacyURL) {
-		return fmt.Errorf("EBOOK_PRIVACY_URL must be an HTTPS URL")
 	}
 	trial, err := url.Parse(c.TrialURL)
 	if err != nil || !isHTTPS(c.TrialURL) || (trial.Hostname() != "polar.sh" && !strings.HasSuffix(trial.Hostname(), ".polar.sh")) {

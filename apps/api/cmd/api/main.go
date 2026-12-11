@@ -70,20 +70,10 @@ func run() error {
 
 	campaignConfig := cfg.Ebook
 	if err := campaignConfig.Validate(); err != nil {
-		slog.Error("ebook campaign disabled", "err", err)
+		slog.Error("ebook follow-up emails disabled", "err", err)
 		campaignConfig.APIKey = ""
 	}
 	campaign := ebook.New(campaignConfig, pool, blobs)
-	if campaignConfig.APIKey != "" {
-		checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		err := campaign.CheckPDF(checkCtx)
-		cancel()
-		if err != nil {
-			slog.Error("ebook campaign disabled", "err", err)
-			campaignConfig.APIKey = ""
-			campaign = ebook.New(campaignConfig, pool, blobs)
-		}
-	}
 	go campaign.Run(ctx)
 
 	srv := server.New(server.Deps{
