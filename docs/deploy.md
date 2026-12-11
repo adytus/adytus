@@ -41,14 +41,18 @@ The campaign page is at `https://adytus.ai/ebook`. Add `lang=ja` or `lang=en`
 to set the initial page language. Pass campaign attribution as
 `utm_source=instagram&utm_campaign=story`, using the actual source and placement.
 
-Upload the supplied PDF as a private object in the API's configured S3 bucket.
-Set `EBOOK_PDF_KEY` and `EBOOK_PRIVACY_URL` on the Railway API service for the
-download flow. Configure the remaining variables to enable the optional
-Day 3 and Day 7 marketing emails.
+Upload the supplied PDF to a private R2 bucket or to the API's existing S3 bucket.
+Set `EBOOK_PDF_KEY` and `EBOOK_PRIVACY_URL` on the Railway API service. Add the
+`EBOOK_R2_*` variables when using R2. The Resend, Polar, and case study variables
+enable the optional Day 3 and Day 7 marketing emails.
 
 | Variable | Value |
 | --- | --- |
-| `EBOOK_PDF_KEY` | Private PDF object key in `S3_BUCKET` |
+| `EBOOK_PDF_KEY` | Private PDF object key in the ebook R2 bucket, or in `S3_BUCKET` when R2 is unset |
+| `EBOOK_R2_ENDPOINT` | Optional private Cloudflare R2 S3 endpoint, e.g. `https://<account-id>.r2.cloudflarestorage.com` |
+| `EBOOK_R2_BUCKET` | Existing private bucket containing the PDF |
+| `EBOOK_R2_ACCESS_KEY_ID` | Bucket-scoped R2 Access Key ID with Object Read permission |
+| `EBOOK_R2_SECRET_ACCESS_KEY` | Corresponding R2 Secret Access Key, stored as a secret |
 | `EBOOK_RESEND_API_KEY` | Resend sending key, stored as a secret |
 | `EBOOK_FROM` | Verified sender, e.g. `Adytus <ebooks@adytus.ai>` |
 | `EBOOK_SITE_URL` | HTTPS web origin used in signed-up readers' email links. Defaults to `https://adytus.ai`. |
@@ -57,7 +61,9 @@ Day 3 and Day 7 marketing emails.
 | `EBOOK_CASE_STUDIES` | Comma-separated `industry=https://…` pairs for `law`, `accounting`, `finance`, `hr`, `agency` and `other` |
 
 The API checks the email syntax and the domain's mail routing before serving the
-PDF directly. Postgres stores signups and schedules opted-in readers for
+PDF directly. With R2 configured, upload the PDF through the Cloudflare dashboard.
+The API authenticates the object read and sends the PDF through its own download
+response. Postgres stores signups and schedules opted-in readers for
 follow-ups after 72 and 168 hours. The form records country when Vercel supplies
 the IP-derived country header.
 

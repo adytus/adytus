@@ -5,6 +5,8 @@ import (
 	"net/mail"
 	"net/url"
 	"strings"
+
+	"github.com/reaganiwadha/adytus/apps/api/internal/blob"
 )
 
 type Config struct {
@@ -12,9 +14,28 @@ type Config struct {
 	From       string            `env:"EBOOK_FROM"`
 	SiteURL    string            `env:"EBOOK_SITE_URL" envDefault:"https://adytus.ai"`
 	PDFKey     string            `env:"EBOOK_PDF_KEY"`
+	R2Endpoint string            `env:"EBOOK_R2_ENDPOINT"`
+	R2Bucket   string            `env:"EBOOK_R2_BUCKET"`
+	R2KeyID    string            `env:"EBOOK_R2_ACCESS_KEY_ID"`
+	R2Secret   string            `env:"EBOOK_R2_SECRET_ACCESS_KEY"`
 	PrivacyURL string            `env:"EBOOK_PRIVACY_URL"`
 	TrialURL   string            `env:"EBOOK_POLAR_TRIAL_URL"`
 	CaseURLs   map[string]string `env:"EBOOK_CASE_STUDIES" envSeparator:"," envKeyValSeparator:"="`
+}
+
+func (c Config) PDFStorage(defaultStorage blob.Store) (blob.Store, error) {
+	if c.R2Endpoint == "" && c.R2Bucket == "" && c.R2KeyID == "" && c.R2Secret == "" {
+		return defaultStorage, nil
+	}
+	endpoint, err := url.Parse(c.R2Endpoint)
+	if err != nil || !isHTTPS(c.R2Endpoint) || !strings.HasSuffix(endpoint.Hostname(), ".r2.cloudflarestorage.com") ||
+		strings.Trim(endpoint.Path, "/") != "" || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+		return nil, fmt.Errorf("EBOOK_R2_ENDPOINT must be the HTTPS Cloudflare R2 S3 endpoint")
+	}
+	if c.R2Bucket == "" || c.R2KeyID == "" || c.R2Secret == "" {
+		return nil, fmt.Errorf("EBOOK_R2_BUCKET, EBOOK_R2_ACCESS_KEY_ID, and EBOOK_R2_SECRET_ACCESS_KEY are required for R2")
+	}
+	return blob.OpenR2(c.R2Endpoint, c.R2KeyID, c.R2Secret, c.R2Bucket)
 }
 
 var industries = []string{"law", "accounting", "finance", "hr", "agency", "other"}

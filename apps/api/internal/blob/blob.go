@@ -28,6 +28,28 @@ type S3 struct {
 // NewS3 connects to an S3-compatible endpoint (e.g. http://localhost:9000) and
 // creates the bucket if it does not exist.
 func NewS3(ctx context.Context, endpoint, accessKey, secretKey, bucket string) (*S3, error) {
+	s, err := newS3(endpoint, accessKey, secretKey, bucket, "")
+	if err != nil {
+		return nil, err
+	}
+	exists, err := s.client.BucketExists(ctx, bucket)
+	if err != nil {
+		return nil, fmt.Errorf("blob: %w", err)
+	}
+	if !exists {
+		if err := s.client.MakeBucket(ctx, bucket, minio.MakeBucketOptions{}); err != nil {
+			return nil, fmt.Errorf("blob: create bucket: %w", err)
+		}
+	}
+	return s, nil
+}
+
+// OpenR2 opens an existing private bucket without requiring bucket administration.
+func OpenR2(endpoint, accessKey, secretKey, bucket string) (*S3, error) {
+	return newS3(endpoint, accessKey, secretKey, bucket, "auto")
+}
+
+func newS3(endpoint, accessKey, secretKey, bucket, region string) (*S3, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("blob: invalid S3 endpoint %q", endpoint)
@@ -35,19 +57,11 @@ func NewS3(ctx context.Context, endpoint, accessKey, secretKey, bucket string) (
 	client, err := minio.New(u.Host, &minio.Options{
 		Creds:        credentials.NewStaticV4(accessKey, secretKey, ""),
 		Secure:       u.Scheme == "https",
+		Region:       region,
 		BucketLookup: minio.BucketLookupPath,
 	})
 	if err != nil {
 		return nil, err
-	}
-	exists, err := client.BucketExists(ctx, bucket)
-	if err != nil {
-		return nil, fmt.Errorf("blob: %w", err)
-	}
-	if !exists {
-		if err := client.MakeBucket(ctx, bucket, minio.MakeBucketOptions{}); err != nil {
-			return nil, fmt.Errorf("blob: create bucket: %w", err)
-		}
 	}
 	return &S3{client: client, bucket: bucket}, nil
 }

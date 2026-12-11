@@ -73,7 +73,12 @@ func run() error {
 		slog.Error("ebook follow-up emails disabled", "err", err)
 		campaignConfig.APIKey = ""
 	}
-	campaign := ebook.New(campaignConfig, pool, blobs)
+	ebookBlobs, err := campaignConfig.PDFStorage(blobs)
+	if err != nil {
+		slog.Error("ebook downloads disabled", "err", err)
+		campaignConfig.PDFKey = ""
+	}
+	campaign := ebook.New(campaignConfig, pool, ebookBlobs)
 	go campaign.Run(ctx)
 
 	srv := server.New(server.Deps{
