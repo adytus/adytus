@@ -19,6 +19,7 @@ import (
 	"github.com/reaganiwadha/adytus/apps/api/internal/billing"
 	"github.com/reaganiwadha/adytus/apps/api/internal/blob"
 	"github.com/reaganiwadha/adytus/apps/api/internal/config"
+	"github.com/reaganiwadha/adytus/apps/api/internal/ebook"
 	"github.com/reaganiwadha/adytus/apps/api/internal/errs"
 	"github.com/reaganiwadha/adytus/apps/api/internal/llm"
 	"github.com/reaganiwadha/adytus/apps/api/internal/meter"
@@ -47,9 +48,10 @@ type Deps struct {
 	// Attestations fetches NEAR AI's attestation reports for the public
 	// proof page; nil uses NEAR AI's API. Tests swap in a fake.
 	Attestations func() AttestationSource
-	Sessions   *session.Store
-	Blobs      blob.Store
-	Tools      *tools.Registry
+	Sessions     *session.Store
+	Blobs        blob.Store
+	Ebook        *ebook.Campaign
+	Tools        *tools.Registry
 }
 
 type Server struct {
@@ -118,6 +120,9 @@ func (s *Server) routes() {
 	s.App.Get("/healthz", s.health)
 
 	api := s.App.Group("/api")
+	if s.Ebook != nil {
+		s.Ebook.Register(api.Group("/ebook"))
+	}
 	api.Get("/models", s.listModels)
 	api.Get("/verify/:id", limiter.New(limiter.Config{
 		Max:        verifyPerMinute,

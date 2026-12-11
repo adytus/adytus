@@ -8,6 +8,7 @@ import (
 	"github.com/caarlos0/env/v11"
 
 	"github.com/reaganiwadha/adytus/apps/api/internal/crypto"
+	"github.com/reaganiwadha/adytus/apps/api/internal/ebook"
 )
 
 type Config struct {
@@ -45,6 +46,7 @@ type Config struct {
 	S3AccessKey    string `env:"S3_ACCESS_KEY" envDefault:"adytus"`
 	S3SecretKey    string `env:"S3_SECRET_KEY" envDefault:"adytus-secret"`
 	MaxUploadBytes int    `env:"MAX_UPLOAD_BYTES" envDefault:"26214400"`
+	Ebook          ebook.Config
 
 	// Tools. An empty SEARXNG_URL leaves web search out. The Python sandbox
 	// is always on: it runs Pyodide under Deno, from the directory that

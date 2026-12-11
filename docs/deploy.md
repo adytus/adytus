@@ -35,6 +35,35 @@ Never push the whole monorepo to `ui`: Vercel builds that repository as the web 
 - **Web** (`apps/web`): Vercel, from the `ui` subtree.
 - **NEAR deposit contract** (`contracts/near-deposit`): deployed by hand with near-cli-rs; see its README. Its account is then set in the backoffice under **Payments → NEAR**.
 
+## Ebook campaign
+
+The campaign page is at `https://adytus.ai/ebook`. Add `lang=ja` or `lang=en`
+to set the initial page language. Pass campaign attribution as
+`utm_source=instagram&utm_campaign=story`, using the actual source and placement.
+
+Upload the supplied PDF as a private object in the API's configured S3 bucket.
+Set these variables on the Railway API service before publishing the campaign link.
+
+| Variable | Value |
+| --- | --- |
+| `EBOOK_PDF_KEY` | Private PDF object key in `S3_BUCKET` |
+| `EBOOK_RESEND_API_KEY` | Resend sending key, stored as a secret |
+| `EBOOK_FROM` | Verified sender, e.g. `Adytus <ebooks@adytus.ai>` |
+| `EBOOK_SITE_URL` | HTTPS web origin used in signed-up readers' email links. Defaults to `https://adytus.ai`. |
+| `EBOOK_PRIVACY_URL` | Approved privacy policy URL |
+| `EBOOK_POLAR_TRIAL_URL` | Polar checkout URL for the two-week trial |
+| `EBOOK_CASE_STUDIES` | Comma-separated `industry=https://…` pairs for `law`, `accounting`, `finance`, `hr`, `agency` and `other` |
+
+The API checks the configuration and verifies the PDF at startup. Postgres stores
+signups and the delivery queue. The API worker sends the PDF link immediately and
+schedules opted-in readers for follow-ups after 72 and 168 hours. The form
+records country when Vercel supplies the IP-derived country header.
+
+Before sharing the URL, submit from one work address with consent left unticked
+and one with consent checked. Confirm that both receive a working PDF link,
+that only the opted-in signup has Day 3 and Day 7 jobs, and that unsubscribing
+suppresses future sends.
+
 ## Web search
 
 On Railway, run `searxng` as a private service from `deploy/searxng/Dockerfile` with `SEARXNG_SECRET` set to a random value. Then set `SEARXNG_URL=http://searxng.railway.internal:8080` on the API. No public domain is needed. Locally, Compose provides it at `http://127.0.0.1:8888`.

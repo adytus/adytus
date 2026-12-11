@@ -16,6 +16,7 @@ import (
 	"github.com/reaganiwadha/adytus/apps/api/internal/blob"
 	"github.com/reaganiwadha/adytus/apps/api/internal/config"
 	"github.com/reaganiwadha/adytus/apps/api/internal/db"
+	"github.com/reaganiwadha/adytus/apps/api/internal/ebook"
 	"github.com/reaganiwadha/adytus/apps/api/internal/llm"
 	"github.com/reaganiwadha/adytus/apps/api/internal/server"
 	"github.com/reaganiwadha/adytus/apps/api/internal/session"
@@ -67,6 +68,24 @@ func run() error {
 		}
 	}
 
+	campaignConfig := cfg.Ebook
+	if err := campaignConfig.Validate(); err != nil {
+		slog.Error("ebook campaign disabled", "err", err)
+		campaignConfig.APIKey = ""
+	}
+	campaign := ebook.New(campaignConfig, pool, blobs)
+	if campaignConfig.APIKey != "" {
+		checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := campaign.CheckPDF(checkCtx)
+		cancel()
+		if err != nil {
+			slog.Error("ebook campaign disabled", "err", err)
+			campaignConfig.APIKey = ""
+			campaign = ebook.New(campaignConfig, pool, blobs)
+		}
+	}
+	go campaign.Run(ctx)
+
 	srv := server.New(server.Deps{
 		Config:   cfg,
 		Store:    &store.Store{DB: pool},
@@ -75,6 +94,7 @@ func run() error {
 		Deposits: deposits,
 		Sessions: sessions,
 		Blobs:    blobs,
+		Ebook:    campaign,
 		Tools:    registry,
 	})
 
