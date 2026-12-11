@@ -96,6 +96,28 @@ export type Overview = Window & {
 	top_users: RankedUser[];
 };
 export type Directory = Window & { users: DirectoryUser[]; total: number };
+export type EbookCampaign = {
+	signups: number;
+	downloaders: number;
+	downloads: number;
+	total: number;
+	leads: {
+		id: string;
+		email: string;
+		first_name: string;
+		industry: string;
+		team_size: string;
+		concern: string;
+		language: string;
+		country: string;
+		utm_source: string;
+		utm_campaign: string;
+		signed_up_at: string;
+		opted_in: boolean;
+		download_count: number;
+		last_downloaded_at: string | null;
+	}[];
+};
 export type AccountDetail = { user: UserUsage; viewer_id: string };
 export type AccountUsage = Window & {
 	totals: Totals;
@@ -255,6 +277,7 @@ export const api = {
 	endVoucher: (id: string) => call<VoucherList>('POST', `/vouchers/${id}/end`),
 	overview: (query: URLSearchParams) => call<Overview>('GET', `/overview?${query}`),
 	directory: (query: URLSearchParams) => call<Directory>('GET', `/directory?${query}`),
+	ebookCampaign: (query: URLSearchParams) => call<EbookCampaign>('GET', `/campaigns/ebook?${query}`),
 	user: (id: string) => call<AccountDetail>('GET', `/users/${encodeURIComponent(id)}`),
 	usage: (id: string, query: URLSearchParams) => call<AccountUsage>('GET', `/users/${encodeURIComponent(id)}/usage?${query}`),
 	grantAdmin: (id: string) => call<void>('POST', `/users/${id}/admin`, undefined, true),

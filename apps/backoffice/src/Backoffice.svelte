@@ -9,6 +9,7 @@
 	import Payments from './Payments.svelte';
 	import NearPayments from './NearPayments.svelte';
 	import Vouchers from './Vouchers.svelte';
+	import Campaigns from './Campaigns.svelte';
 
 	let { location, email, billingDisabled, navigate, checkAccess }: ConsoleProps = $props();
 	let offered = $state<Record<string, string[]>>({});
@@ -16,7 +17,7 @@
 	let menuButton: HTMLButtonElement;
 
 	const groups = [
-		{ name: 'Workspace', items: [{ path: '', label: 'Overview', mark: '▦' }, { path: 'users', label: 'Users', mark: '◎' }] },
+		{ name: 'Workspace', items: [{ path: '', label: 'Overview', mark: '▦' }, { path: 'users', label: 'Users', mark: '◎' }, { path: 'campaigns', label: 'Campaigns', mark: '⚑' }] },
 		{ name: 'Platform', items: [{ path: 'models', label: 'Models', mark: '◇' }, { path: 'providers', label: 'Providers', mark: '▤' }] },
 		{ name: 'Billing', items: [{ path: 'payments', label: 'Payments', mark: '▱' }, { path: 'vouchers', label: 'Vouchers', mark: '◇' }] }
 	];
@@ -31,6 +32,7 @@
 	const valid = $derived(
 		(section === '' && sub.length === 0) ||
 		(section === 'users' && sub.length <= 1) ||
+		(section === 'campaigns' && sub.length === 0) ||
 		section === 'models' ||
 		(section === 'providers' && sub.length === 0) ||
 		(section === 'payments' && ['', 'base', 'near', 'near/settings'].includes(payment)) ||
@@ -103,6 +105,8 @@
 				{:else}
 					<Users {query} {navigate} />
 				{/if}
+			{:else if section === 'campaigns'}
+				<Campaigns {query} {navigate} />
 			{:else if section === 'models'}
 				<Models {sub} {navigate} {offered} />
 			{:else if section === 'providers'}

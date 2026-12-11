@@ -166,22 +166,24 @@ func (a *Campaign) register(c fiber.Ctx) error {
 	if !countryCode.MatchString(country) {
 		country = ""
 	}
-	// The first signup owns consent and attribution. A repeat request for the
-	// same address cannot enroll it again or create duplicate sends.
+	// Track served PDFs on the existing lead. Only the first signup sets
+	// consent and attribution and creates follow-up jobs.
 	_, err = a.db.Exec(c.Context(), `
 		WITH lead AS (
 			INSERT INTO ebook_leads (id, email, first_name, industry, team_size, concern,
 				language, utm_source, utm_campaign, country, consent_at, consent_version,
-				download_token, unsubscribe_token)
+				download_token, unsubscribe_token, download_count, last_downloaded_at)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, CASE WHEN $11 THEN now() END,
-				CASE WHEN $11 THEN $12::text END,$13,$14)
-			ON CONFLICT (email) DO NOTHING
+				CASE WHEN $11 THEN $12::text END,$13,$14,1,now())
+			ON CONFLICT (email) DO UPDATE SET
+				download_count = ebook_leads.download_count + 1,
+				last_downloaded_at = GREATEST(ebook_leads.last_downloaded_at, EXCLUDED.last_downloaded_at)
 			RETURNING id, signed_up_at, consent_at
 		)
 		INSERT INTO ebook_mail (lead_id, day, due_at)
 		SELECT id, day, signed_up_at + day * interval '24 hours'
 		FROM lead CROSS JOIN (VALUES (3), (7)) AS schedule(day)
-		WHERE consent_at IS NOT NULL`,
+		WHERE id = $1 AND consent_at IS NOT NULL`,
 		uuid.New(), lead.Email, lead.FirstName, lead.Industry, lead.Team, lead.Concern,
 		lead.Language, lead.Source, lead.Campaign, country, lead.Consent, consentVersion, uuid.New(), uuid.New())
 	if err != nil {
@@ -213,6 +215,19 @@ func (a *Campaign) download(c fiber.Ctx) error {
 	if err != nil {
 		slog.Error("read private ebook PDF", "err", err)
 		return fiber.ErrServiceUnavailable
+	}
+	if c.Method() == fiber.MethodGet {
+		tag, err := a.db.Exec(c.Context(), `
+			UPDATE ebook_leads SET download_count = download_count + 1,
+				last_downloaded_at = GREATEST(last_downloaded_at, now())
+			WHERE download_token = $1`, token)
+		if err != nil {
+			slog.Error("record ebook download", "err", err)
+			return fiber.ErrInternalServerError
+		}
+		if tag.RowsAffected() == 0 {
+			return fiber.ErrNotFound
+		}
 	}
 	return sendPDF(c, pdf)
 }

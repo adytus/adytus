@@ -25,9 +25,9 @@ func parseBackofficeWindow(c fiber.Ctx, allowSnapshot bool) (backofficeWindow, e
 	if days != 7 && days != 30 && days != 90 {
 		return backofficeWindow{}, errs.Validation.New("days must be 7, 30 or 90")
 	}
-	page, err := strconv.Atoi(c.Query("page", "1"))
-	if err != nil || page < 1 || page > 1_000_000 {
-		return backofficeWindow{}, errs.Validation.New("invalid page")
+	offset, err := backofficeOffset(c)
+	if err != nil {
+		return backofficeWindow{}, err
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	end := now
@@ -38,7 +38,15 @@ func parseBackofficeWindow(c fiber.Ctx, allowSnapshot bool) (backofficeWindow, e
 		}
 		end = end.UTC().Truncate(time.Microsecond)
 	}
-	return backofficeWindow{end.AddDate(0, 0, -days), end, (page - 1) * store.BackofficePageSize}, nil
+	return backofficeWindow{end.AddDate(0, 0, -days), end, offset}, nil
+}
+
+func backofficeOffset(c fiber.Ctx) (int, error) {
+	page, err := strconv.Atoi(c.Query("page", "1"))
+	if err != nil || page < 1 || page > 1_000_000 {
+		return 0, errs.Validation.New("invalid page")
+	}
+	return (page - 1) * store.BackofficePageSize, nil
 }
 
 func (s *Server) backofficeOverview(c fiber.Ctx) error {

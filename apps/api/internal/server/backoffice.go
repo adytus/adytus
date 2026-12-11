@@ -33,6 +33,7 @@ func (s *Server) backofficeRoutes(me fiber.Router) {
 	bo.Get("", s.backofficeState)
 	bo.Get("/overview", s.backofficeOverview)
 	bo.Get("/directory", s.backofficeDirectory)
+	bo.Get("/campaigns/ebook", s.backofficeEbookCampaign)
 	bo.Get("/users", s.backofficeUsers)
 	bo.Get("/users/:id", s.backofficeUserDetail)
 	bo.Get("/users/:id/usage", s.backofficeUserUsage)
